@@ -12,13 +12,15 @@ import {
   measureStore,
   routeHandlerStore,
   useMeasureServiceApi,
+  useTerminologyServiceApi,
 } from "@madie/madie-util";
 import { MeasureLock } from "@madie/madie-models";
 import { useFormik } from "formik";
 import useFormikResetOnEvent from "../../../common/useFormikResetOnEvent";
-import useFhirDefinitionsServiceApi from "../../testCases/api/useFhirDefinitionsService";
+import { Coding } from "fhir/r4";
 
 const UNITS_OF_TIME = "http://hl7.org/fhir/ValueSet/units-of-time";
+const VERSION = "4.0.1";
 
 interface ReportingTimeProps {
   setErrorMessage: Function;
@@ -37,12 +39,12 @@ const ReportingTime = ({
   measureCanEdit,
 }: ReportingTimeProps) => {
   const [measure, setMeasure] = useState<any>(measureStore.state);
-  const [units, setUnits] = useState<{ code: string; display?: string }[]>([]);
+  const [units, setUnits] = useState<Coding[]>([]);
   const [unitsError, setUnitsError] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [toastOpen, setToastOpen] = useState(false);
   const measureService = useMeasureServiceApi();
-  const fhirService = useRef(useFhirDefinitionsServiceApi()).current;
+  const terminologyServiceApi = useRef(useTerminologyServiceApi()).current;
   const repeat = measure?.measureMetaData?.reportingTiming?.repeat;
 
   useEffect(() => {
@@ -56,15 +58,23 @@ const ReportingTime = ({
     setUnitsError(false);
     const loadUnits = async () => {
       try {
-        const valueSet = await fhirService.getValueSetDefinition(
-          UNITS_OF_TIME,
-          measure.model
-        );
-        const concepts = valueSet?.expansion?.contains || [];
-        const options = concepts
-          .filter((concept) => concept.code)
-          .map((concept) => ({ code: concept.code, display: concept.display }));
-        if (!options.length) throw new Error("No units available");
+        const valueSetExpansion =
+          await terminologyServiceApi.getValueSetExpansionByUrlAndVersion(
+            UNITS_OF_TIME,
+            VERSION
+          );
+        let options: Coding[] = [];
+        if (valueSetExpansion?.valueSetExpansion) {
+          const valueSet = JSON.parse(valueSetExpansion.valueSetExpansion);
+          const concepts = valueSet?.expansion?.contains || [];
+          options = concepts
+            .filter((concept) => concept.code)
+            .map((concept) => ({
+              code: concept.code,
+              display: concept.display,
+            }));
+        }
+        if (!options.length) setUnitsError(true);
         if (active) setUnits(options);
       } catch (error) {
         if (active) setUnitsError(true);
@@ -74,7 +84,7 @@ const ReportingTime = ({
     return () => {
       active = false;
     };
-  }, [measure?.model, fhirService]);
+  }, [measure?.model, terminologyServiceApi]);
 
   const formik = useFormik<FormValues>({
     initialValues: {
