@@ -773,6 +773,25 @@ describe("MeasureInformation component", () => {
     });
   });
 
+  it("should append FHIR to the CMS ID of a US Quality Core measure", () => {
+    const testMeasure = {
+      ...measure,
+      model: Model.US_QUALITY_0_5_0,
+    } as unknown as Measure;
+    measureStore.state.mockImplementation(() => testMeasure);
+    render(
+      <MeasureInformation
+        setErrorMessage={setErrorMessage}
+        measureCanEdit={true}
+      />
+    );
+
+    const cmsId = screen.getByRole("textbox", {
+      name: "CMS ID",
+    }) as HTMLInputElement;
+    expect(cmsId.value).toBe("0023FHIR");
+  });
+
   it("should not allow underscore in cql library name for Qi-Core measure", async () => {
     const testMeasure = {
       ...measure,
