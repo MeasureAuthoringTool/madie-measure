@@ -88,6 +88,18 @@ declare module "@madie/madie-util" {
     pendingRoute: string;
   }
 
+  export interface ValueSetExpansionResult {
+    url: string;
+    version: string;
+    valueSetExpansion: string;
+    errorCode:
+      | "TOO_COSTLY"
+      | "BUSINESS_RULE"
+      | "NOT_SUPPORTED"
+      | "CODE_INVALID"
+      | "NOT_FOUND";
+  }
+
   export function shouldShowReviewCommentLink(args: {
     commentingEnabled?: boolean;
     currentUser?: string | null;
@@ -213,6 +225,10 @@ declare module "@madie/madie-util" {
     getValueSetsForDRCs(cqmMeasure: CqmMeasure): FhirValueSet[];
     getDrcOid(cqmMeasure: CqmMeasure, code: string): string;
     getManifestList(): Promise<AxiosResponse<ManifestExpansion[]>>;
+    getValueSetExpansionByUrlAndVersion(
+      url: string,
+      version?: string
+    ): Promise<ValueSetExpansionResult>;
   }
 
   export function useTerminologyServiceApi(): TerminologyServiceApi;

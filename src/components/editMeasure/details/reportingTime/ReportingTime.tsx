@@ -12,13 +12,15 @@ import {
   measureStore,
   routeHandlerStore,
   useMeasureServiceApi,
+  useTerminologyServiceApi,
 } from "@madie/madie-util";
 import { MeasureLock } from "@madie/madie-models";
 import { useFormik } from "formik";
 import useFormikResetOnEvent from "../../../common/useFormikResetOnEvent";
-import useFhirDefinitionsServiceApi from "../../testCases/api/useFhirDefinitionsService";
+import { Coding } from "fhir/r4";
 
 const UNITS_OF_TIME = "http://hl7.org/fhir/ValueSet/units-of-time";
+const VERSION = "4.0.1";
 
 interface ReportingTimeProps {
   setErrorMessage: Function;
@@ -37,12 +39,12 @@ const ReportingTime = ({
   measureCanEdit,
 }: ReportingTimeProps) => {
   const [measure, setMeasure] = useState<any>(measureStore.state);
-  const [units, setUnits] = useState<{ code: string; display?: string }[]>([]);
+  const [units, setUnits] = useState<Coding[]>([]);
   const [unitsError, setUnitsError] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [toastOpen, setToastOpen] = useState(false);
   const measureService = useMeasureServiceApi();
-  const fhirService = useRef(useFhirDefinitionsServiceApi()).current;
+  const terminologyServiceApi = useRef(useTerminologyServiceApi()).current;
   const repeat = measure?.measureMetaData?.reportingTiming?.repeat;
 
   useEffect(() => {
@@ -56,15 +58,23 @@ const ReportingTime = ({
     setUnitsError(false);
     const loadUnits = async () => {
       try {
-        const valueSet = await fhirService.getValueSetDefinition(
-          UNITS_OF_TIME,
-          measure.model
-        );
-        const concepts = valueSet?.expansion?.contains || [];
-        const options = concepts
-          .filter((concept) => concept.code)
-          .map((concept) => ({ code: concept.code, display: concept.display }));
-        if (!options.length) throw new Error("No units available");
+        const valueSetExpansion =
+          await terminologyServiceApi.getValueSetExpansionByUrlAndVersion(
+            UNITS_OF_TIME,
+            VERSION
+          );
+        let options: Coding[] = [];
+        if (valueSetExpansion?.valueSetExpansion) {
+          const valueSet = JSON.parse(valueSetExpansion.valueSetExpansion);
+          const concepts = valueSet?.expansion?.contains || [];
+          options = concepts
+            .filter((concept) => concept.code)
+            .map((concept) => ({
+              code: concept.code,
+              display: concept.display,
+            }));
+        }
+        if (!options.length) setUnitsError(true);
         if (active) setUnits(options);
       } catch (error) {
         if (active) setUnitsError(true);
@@ -74,7 +84,7 @@ const ReportingTime = ({
     return () => {
       active = false;
     };
-  }, [measure?.model, fhirService]);
+  }, [measure?.model, terminologyServiceApi]);
 
   const formik = useFormik<FormValues>({
     initialValues: {
@@ -91,7 +101,7 @@ const ReportingTime = ({
         !/^[1-9]\d*$/.test(values.frequency) ||
         Number(values.frequency) > 2147483647
       )
-        errors.frequency = "Enter a positive whole number.";
+        errors.frequency = "Positive Integer is required (ie 1, 2, 4)";
       if (
         !/^(0|[1-9]\d*)(\.\d+)?$/.test(values.period) ||
         !Number.isFinite(Number(values.period))
@@ -192,10 +202,6 @@ const ReportingTime = ({
             gridTemplateColumns: { xs: "1fr", md: "repeat(4, minmax(0, 1fr))" },
             alignItems: "start",
             gap: 3,
-            "& #periodUnit-helper-text:not(.Mui-error), & #timeOfDay-helper-text:not(.Mui-error)":
-              {
-                visibility: "hidden",
-              },
             "& .MuiFormHelperText-root.Mui-error": {
               color: "#AE1C1C !important",
             },
@@ -212,9 +218,8 @@ const ReportingTime = ({
               inputMode: "numeric",
             }}
             error={!!fieldError("frequency")}
-            helperText={
-              fieldError("frequency") || "Enter a positive whole number"
-            }
+            helperText={fieldError("frequency") || undefined}
+            recommendation="Enter a positive whole number"
             onKeyDown={(event) => {
               if (event.shiftKey && event.key === "Tab") {
                 event.preventDefault();
@@ -234,7 +239,8 @@ const ReportingTime = ({
               inputMode: "decimal",
             }}
             error={!!fieldError("period")}
-            helperText={fieldError("period") || "Enter a decimal value"}
+            helperText={fieldError("period") || undefined}
+            recommendation="Enter a decimal value"
             {...formik.getFieldProps("period")}
           />
           <Select
@@ -245,7 +251,7 @@ const ReportingTime = ({
             size="small"
             inputProps={{ "data-testid": "reporting-period-unit" }}
             error={!!fieldError("periodUnit")}
-            helperText={fieldError("periodUnit") || " "}
+            helperText={fieldError("periodUnit") || undefined}
             value={formik.values.periodUnit}
             onChange={(event) =>
               formik.setFieldValue("periodUnit", event.target.value)
@@ -265,7 +271,7 @@ const ReportingTime = ({
             size="small"
             inputProps={{ "data-testid": "reporting-time-of-day" }}
             error={!!fieldError("timeOfDay")}
-            helperText={fieldError("timeOfDay") || " "}
+            helperText={fieldError("timeOfDay") || undefined}
             {...formik.getFieldProps("timeOfDay")}
           />
         </Box>
