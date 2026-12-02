@@ -11,6 +11,7 @@ const mockSetError = jest.fn();
 jest.mock("@madie/madie-util", () => ({
   useMeasureServiceApi: () => ({ updateMeasure: mockUpdate }),
   useTerminologyServiceApi: () => ({
+    getValueSetsExpansionForUrls: (...args) => mockExpand(...args),
     getValueSetExpansionByUrlAndVersion: mockGetValueSetExpansion,
   }),
   measureStore: {
@@ -19,6 +20,9 @@ jest.mock("@madie/madie-util", () => ({
     updateMeasure: jest.fn(),
   },
   routeHandlerStore: { updateRouteHandlerState: jest.fn() },
+}));
+jest.mock("../../testCases/api/useFhirDefinitionsService", () => () => ({
+  getValueSetDefinition: mockGetValueSet,
 }));
 
 describe("ReportingTime", () => {
