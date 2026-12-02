@@ -18,7 +18,13 @@ import {
   TestCase,
   StratificationExpectedValue,
 } from "@madie/madie-models";
-import { Bundle, ValueSet } from "fhir/r4";
+import {
+  Bundle,
+  Element,
+  Measure as FhirMeasure,
+  MeasureReport,
+  ValueSet,
+} from "fhir/r4";
 import * as _ from "lodash";
 
 import { PopulationType as FqmPopulationType } from "fqm-execution/build/types/Enums";
@@ -195,6 +201,13 @@ export class CalculationService {
         valueSets
       );
 
+    const reports = Array.isArray(calculationOutput.results)
+      ? calculationOutput.results
+      : [calculationOutput.results];
+    reports.forEach((report) =>
+      this.addMeasureReportLinkIds(measureBundle, report)
+    );
+
     // set onto window for any environment debug purposes
     if (localStorage.getItem("madieDebug") || (window as any).madieDebug) {
       // eslint-disable-next-line no-console
@@ -231,6 +244,73 @@ export class CalculationService {
       console.error("An error occurred in FQM-Execution", err);
       throw err;
     }
+  }
+
+  private addMeasureReportLinkIds(
+    measureBundle: Bundle,
+    report?: MeasureReport
+  ) {
+    if (!report) {
+      return;
+    }
+    const measure = measureBundle.entry
+      ?.map((entry) => entry.resource)
+      .find(
+        (resource): resource is FhirMeasure =>
+          resource?.resourceType === "Measure" &&
+          resource.url === report.measure?.split("|")[0]
+      );
+    if (!measure) {
+      return;
+    }
+    const copyLinkId = (
+      source: Element | undefined,
+      target: Element,
+      path: string
+    ) => {
+      const linkId = source?.extension?.find(
+        (extension) =>
+          extension.url ===
+          `http://hl7.org/fhir/5.0/StructureDefinition/extension-Measure.${path}.linkId`
+      )?.valueString;
+      if (linkId) {
+        const url = `http://hl7.org/fhir/5.0/StructureDefinition/extension-MeasureReport.${path}.linkId`;
+        (target.extension ??= []).push({ url, valueString: linkId });
+      }
+    };
+
+    report.group?.forEach((group) => {
+      const measureGroup = measure.group?.find(
+        (source) => source.id === group.id
+      );
+      if (!measureGroup) {
+        return;
+      }
+      copyLinkId(measureGroup, group, "group");
+      const populationsByCode = _.groupBy(
+        measureGroup.population,
+        "code.coding[0].code"
+      );
+      group.population?.forEach((population) => {
+        const code = population.code?.coding?.[0]?.code;
+        if (code) {
+          copyLinkId(
+            populationsByCode[code]?.shift(),
+            population,
+            "group.population"
+          );
+        }
+      });
+      group.stratifier?.forEach((stratifier) => {
+        copyLinkId(
+          measureGroup.stratifier?.find(
+            (source) => source.id === stratifier.id
+          ),
+          stratifier,
+          "group.stratifier"
+        );
+      });
+    });
   }
 
   processRawResults(

@@ -125,6 +125,65 @@ describe("CalculationService Tests", () => {
     ]);
   });
 
+  describe("Measure Report linkIds", () => {
+    const extension = (resource: string, path: string, value: string) => ({
+      url: `http://hl7.org/fhir/5.0/StructureDefinition/extension-${resource}.${path}.linkId`,
+      valueString: value,
+    });
+
+    it.each([false, true])(
+      "preserves source linkIds during report generation (array: %s)",
+      async (asArray) => {
+        const bundle: fhir4.Bundle = JSON.parse(
+          JSON.stringify(officeVisitMeasureBundle)
+        );
+        const measure = bundle.entry[0].resource as fhir4.Measure;
+        const group = measure.group[0];
+        group.id = "Group_1";
+        group.extension = [extension("Measure", "group", "ABC")];
+        group.population.forEach((population, index) => {
+          population.extension = [
+            extension("Measure", "group.population", `link-${index}`),
+          ];
+        });
+        const originalBundle = JSON.stringify(bundle);
+        const generate = jest.requireActual(
+          "fqm-execution/build/calculation/Calculator"
+        ).calculateMeasureReports;
+        (calculateMeasureReports as jest.Mock).mockImplementationOnce(
+          async (...args) => {
+            const output = await generate(...args);
+            return {
+              ...output,
+              results: asArray ? [output.results] : output.results,
+            };
+          }
+        );
+
+        const output = await calculationService.calculateCompositeTestCases(
+          officeVisitMeasure,
+          [testCaseOfficeVisit],
+          bundle,
+          [officeVisitValueSet]
+        );
+        const report = (
+          asArray ? output.results[0] : output.results
+        ) as fhir4.MeasureReport;
+        expect(report.group[0]).toMatchObject({
+          id: "Group_1",
+          extension: [extension("MeasureReport", "group", "ABC")],
+          population: [0, 1, 2].map((index) => ({
+            count: 1,
+            extension: [
+              extension("MeasureReport", "group.population", `link-${index}`),
+            ],
+          })),
+        });
+        expect(JSON.stringify(bundle)).toBe(originalBundle);
+      }
+    );
+  });
+
   it("test calculate to handle error", async () => {
     const measure = {};
     const measureBundle = JSON.parse(JSON.stringify(measure));
