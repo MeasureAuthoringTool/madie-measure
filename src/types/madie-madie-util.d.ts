@@ -85,7 +85,7 @@ declare module "@madie/madie-util" {
     pendingRoute: string;
   }
 
-  export interface ValueSetExpansion {
+  export interface ValueSetExpansionResult {
     url: string;
     version: string;
     valueSetExpansion: string;
@@ -189,7 +189,7 @@ declare module "@madie/madie-util" {
     getValueSetExpansionByUrlAndVersion(
       url: string,
       version?: string
-    ): Promise<ValueSetExpansion>;
+    ): Promise<ValueSetExpansionResult>;
   }
 
   export function useTerminologyServiceApi(): TerminologyServiceApi;
