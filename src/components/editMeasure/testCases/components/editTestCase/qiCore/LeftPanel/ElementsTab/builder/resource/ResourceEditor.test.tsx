@@ -19,6 +19,10 @@ import { ExecutionContextProvider } from "../../../../../../routes/qiCore/Execut
 import useFhirDefinitionsServiceApi, {
   FhirDefinitionsServiceApi,
 } from "../../../../../../../api/useFhirDefinitionsService";
+import {
+  useTerminologyServiceApi,
+  type TerminologyServiceApi,
+} from "@madie/madie-util";
 
 const mockConfig = {
   fhirService: {
@@ -38,6 +42,9 @@ jest.mock("formik", () => ({
 jest.mock("../../../../../../../api/useFhirDefinitionsService");
 const useFhirDefinitionsServiceApiMock =
   useFhirDefinitionsServiceApi as jest.Mock<FhirDefinitionsServiceApi>;
+
+const useTerminologyServiceApiMock =
+  useTerminologyServiceApi as jest.Mock<TerminologyServiceApi>;
 
 const formikValues = {
   Patient: {
@@ -179,6 +186,18 @@ describe("ResourceEditor", () => {
     } as unknown as FhirDefinitionsServiceApi;
     useFhirDefinitionsServiceApiMock.mockImplementation(
       () => fhirDefinitionsServiceApiMock
+    );
+    // Restore default terminology service mock as well, since
+    // jest.resetAllMocks() above also clears the jest.fn() implementations
+    // on the original global @madie/madie-util mock.
+    useTerminologyServiceApiMock.mockImplementation(
+      () =>
+        ({
+          getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
+          getValueSetExpansionByUrlAndVersion: jest
+            .fn()
+            .mockResolvedValue({ valueSetExpansion: undefined }),
+        } as unknown as TerminologyServiceApi)
     );
   });
 
