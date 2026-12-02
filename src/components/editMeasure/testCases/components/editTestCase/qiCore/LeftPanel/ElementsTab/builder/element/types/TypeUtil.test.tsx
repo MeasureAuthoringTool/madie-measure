@@ -1,5 +1,44 @@
 import React from "react";
-import { getMultipleCardinalityLabel } from "./TypeUtil";
+import { ValueSetExpansionErrorCodes } from "@madie/madie-util";
+import {
+  getExpansionErrorMessage,
+  getMultipleCardinalityLabel,
+  ERROR_MESSAGES,
+} from "./TypeUtil";
+
+describe("getExpansionErrorMessage", () => {
+  it("should return an empty string when errorCode is undefined", () => {
+    expect(getExpansionErrorMessage(undefined)).toEqual("");
+  });
+
+  it("should return an empty string when errorCode is not present", () => {
+    expect(getExpansionErrorMessage({} as any)).toEqual("");
+  });
+
+  it("should return NOT_FOUND message for NOT_FOUND error code", () => {
+    expect(
+      getExpansionErrorMessage({
+        errorCode: ValueSetExpansionErrorCodes.NOT_FOUND,
+      } as any)
+    ).toEqual(ERROR_MESSAGES.NOT_FOUND);
+  });
+
+  it("should return TOO_COSTLY message for TOO_COSTLY error code", () => {
+    expect(
+      getExpansionErrorMessage({
+        errorCode: ValueSetExpansionErrorCodes.TOO_COSTLY,
+      } as any)
+    ).toEqual(ERROR_MESSAGES.TOO_COSTLY);
+  });
+
+  it("should return generic failure message for any other error code", () => {
+    expect(
+      getExpansionErrorMessage({
+        errorCode: ValueSetExpansionErrorCodes.BUSINESS_RULE,
+      } as any)
+    ).toEqual(ERROR_MESSAGES.GENERIC_EXPANSION_FAILURE);
+  });
+});
 
 describe("getMultipleCardinalityLabel", () => {
   it("should return an empty string for empty input", () => {

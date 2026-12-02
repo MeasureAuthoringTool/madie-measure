@@ -9,9 +9,14 @@ import * as _ from "lodash";
 import AddElementButton from "../../../../../../../common/UIOnlyModelAgnostic/AddElementButton";
 import "./CodesComponent.scss";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import { getMultipleCardinalityLabel } from "./TypeUtil";
+import {
+  getMultipleCardinalityLabel,
+  getExpansionErrorMessage,
+  ERROR_MESSAGES,
+} from "./TypeUtil";
 import { useTerminologyServiceApi } from "@madie/madie-util";
 import { getValueSetUrlAndVersion } from "../../../../../../../../api/fhirDefinitionServiceUtilities";
+
 const CodesComponent = ({
   canEdit,
   structureDefinition,
@@ -29,6 +34,8 @@ const CodesComponent = ({
   const [codes, setCodes] = useState<any[]>([]);
   const terminologyService = useRef(useTerminologyServiceApi());
   const [codeValue, setCodeValue] = useState(value);
+  const [expansionErrorMessage, setExpansionErrorMessage] =
+    useState<string>(null);
 
   // Use hybrid test ID: prefer complete path from name when in array mode
   const formattedLabel = getMultipleCardinalityLabel(label);
@@ -84,9 +91,11 @@ const CodesComponent = ({
       getAndSetCodeValueFromResource();
       const bindingValueSet = structureDefinition.binding?.valueSet;
       if (_.isEmpty(bindingValueSet)) {
+        setExpansionErrorMessage(ERROR_MESSAGES.NO_BINDING);
         setCodes([]);
       } else {
         const valueSetMeta = getValueSetUrlAndVersion(bindingValueSet);
+        setExpansionErrorMessage(null);
         terminologyService.current
           .getValueSetExpansionByUrlAndVersion(
             valueSetMeta.url,
@@ -96,11 +105,17 @@ const CodesComponent = ({
             if (valueSetExpansion?.valueSetExpansion) {
               const valueSet = JSON.parse(valueSetExpansion?.valueSetExpansion);
               setCodes(flattenContains(valueSet?.expansion?.contains ?? []));
+              setExpansionErrorMessage(null);
             } else {
-              //TODO: MAT-10577- handle why expansion not found
+              setCodes([]);
+              setExpansionErrorMessage(
+                getExpansionErrorMessage(valueSetExpansion)
+              );
             }
           })
           .catch((error) => {
+            setCodes([]);
+            setExpansionErrorMessage(ERROR_MESSAGES.GENERIC_EXPANSION_FAILURE);
             console.error(
               `An error occurred while fetching valueSet expansion for valueSet [${valueSetMeta.url}]`,
               error
@@ -162,6 +177,8 @@ const CodesComponent = ({
               onChange(e.target.value);
               setCodeValue(e.target.value);
             }}
+            error={!!expansionErrorMessage}
+            helperText={expansionErrorMessage}
           />
         </div>
         {canEdit && (

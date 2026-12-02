@@ -988,6 +988,41 @@ describe("CodingComponent Tests", () => {
     });
   });
 
+  it("displays an error message on the Select when value set expansion fails", async () => {
+    mockStructureDefinition.binding.strength = "example";
+    mockGetValueSetExpansion.mockRejectedValue(new Error("Expansion failed"));
+
+    render(
+      <ApiContextProvider value={mockConfig}>
+        <ExecutionContextProvider
+          value={{
+            measureState: [{ model: Model.QICORE } as any, jest.fn()],
+            bundleState: [null, jest.fn()],
+            valueSetsState: [[mockMeasureValueSet], jest.fn()],
+            executionContextReady: true,
+            executing: false,
+            setExecuting: jest.fn(),
+            contextFailure: false,
+          }}
+        >
+          <CodingComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={null}
+            onChange={mockOnChange}
+          />
+        </ExecutionContextProvider>
+      </ApiContextProvider>
+    );
+
+    expect(
+      await screen.findByTestId("value-set-selector-test-label-helper-text")
+    ).toHaveTextContent(
+      "Failed to get the ValueSet expansion. Please try again, or reach out to the Help Desk."
+    );
+  });
+
   it("test CodingComponent includePrev set to false", async () => {
     mockStructureDefinition = {
       binding: {

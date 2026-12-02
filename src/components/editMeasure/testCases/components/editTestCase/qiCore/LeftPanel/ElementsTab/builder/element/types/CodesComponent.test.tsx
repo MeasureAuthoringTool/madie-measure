@@ -337,6 +337,33 @@ describe("Codes Component", () => {
     });
   });
 
+  it("Should display an error message when the expansion call fails", async () => {
+    mockGetValueSetExpansion.mockRejectedValue(new Error("expand failed"));
+
+    renderWithExecutionContext(
+      <ApiContextProvider value={mockConfig}>
+        <CodesComponent
+          canEdit={true}
+          label={"Gender"}
+          value={"female"}
+          onChange={onChangeMock}
+          fieldRequired
+          structureDefinition={structureDefinition}
+        />
+      </ApiContextProvider>
+    );
+
+    await waitFor(() => {
+      expect(mockGetValueSetExpansion).toHaveBeenCalledWith(valueSetUrl, "");
+    });
+
+    expect(
+      await screen.findByTestId("code-selector-Gender-helper-text")
+    ).toHaveTextContent(
+      "Failed to get the ValueSet expansion. Please try again, or reach out to the Help Desk."
+    );
+  });
+
   it("Should flatten nested contains entries into the options list", async () => {
     mockGetValueSetExpansion.mockResolvedValue({
       valueSetExpansion: JSON.stringify(mockNestedExpansionResponse),

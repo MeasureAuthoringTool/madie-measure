@@ -108,6 +108,14 @@ export const getOidFromString = (
   return oidString?.split("ValueSet/")[1];
 };
 
+export enum ValueSetExpansionErrorCodes {
+  TOO_COSTLY = "TOO_COSTLY",
+  BUSINESS_RULE = "BUSINESS_RULE",
+  NOT_SUPPORTED = "NOT_SUPPORTED",
+  CODE_INVALID = "CODE_INVALID",
+  NOT_FOUND = "NOT_FOUND",
+}
+
 export const useTerminologyServiceApi = jest.fn(() => ({
   checkLogin: jest.fn().mockResolvedValue(true),
   loginUMLS: jest.fn().mockResolvedValue("success"),
