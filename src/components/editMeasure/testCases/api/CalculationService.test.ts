@@ -35,6 +35,7 @@ import {
 } from "@madie/madie-models";
 import { TextEncoder, TextDecoder } from "util";
 import { calculateMeasureReports } from "fqm-execution/build/calculation/Calculator";
+import MeasureReportBuilder from "fqm-execution/build/calculation/MeasureReportBuilder";
 global.TextEncoder = TextEncoder;
 global.TextDecoder = TextDecoder;
 
@@ -71,6 +72,10 @@ describe("CalculationService Tests", () => {
     };
   })();
 
+  const extension = (resource: string, path: string, value: string) => ({
+    url: `http://hl7.org/fhir/5.0/StructureDefinition/extension-${resource}.${path}.linkId`,
+    valueString: value,
+  });
   beforeEach(() => {
     calculationService = new CalculationService();
     Object.defineProperty(window, "localStorage", { value: localStorageMock });
@@ -126,11 +131,6 @@ describe("CalculationService Tests", () => {
   });
 
   describe("Measure Report linkIds", () => {
-    const extension = (resource: string, path: string, value: string) => ({
-      url: `http://hl7.org/fhir/5.0/StructureDefinition/extension-${resource}.${path}.linkId`,
-      valueString: value,
-    });
-
     it.each([false, true])(
       "preserves source linkIds during report generation (array: %s)",
       async (asArray) => {
@@ -180,6 +180,124 @@ describe("CalculationService Tests", () => {
           })),
         });
         expect(JSON.stringify(bundle)).toBe(originalBundle);
+      }
+    );
+  });
+
+  describe("SDE/RAV linkIds", () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each<[boolean, boolean, boolean | number | string]>([
+      [true, false, true],
+      [false, true, true],
+      [true, true, true],
+      [false, false, true],
+      [true, true, false],
+      [true, true, 0],
+      [true, true, "reported"],
+    ])(
+      "uses source linkIds (SDE: %s, RAV: %s, value: %s)",
+      async (sdeIncluded, ravIncluded, value) => {
+        const bundle: fhir4.Bundle = JSON.parse(
+          JSON.stringify(officeVisitMeasureBundle)
+        );
+        const source = bundle.entry[0].resource as fhir4.Measure;
+        source.supplementalData = [
+          "supplemental-data",
+          "risk-adjustment-factor",
+        ].map((usage, index) => ({
+          id: "shared-data-id",
+          code: { text: "Shared display name" },
+          usage: [{ coding: [{ code: usage }] }],
+          criteria: { language: "text/cql-identifier", expression: "ipp" },
+          extension: [
+            extension("Measure", "supplementalData", `data-link-${index}`),
+          ],
+        }));
+        const originalBundle = JSON.stringify(bundle);
+        const calculatorModule = "fqm-execution/build/calculation/Calculator";
+        jest
+          .spyOn(jest.requireMock(calculatorModule), "calculate")
+          .mockImplementationOnce(async (...args) => {
+            const output = await jest
+              .requireActual(calculatorModule)
+              .calculate(...args);
+            for (const result of output.results) {
+              [
+                ...(result.supplementalData || []),
+                ...(result.riskAdjustment || []),
+              ].forEach((data) => {
+                data.rawResult = value;
+              });
+            }
+            return output;
+          });
+        const buildReports = MeasureReportBuilder.buildMeasureReports;
+        let unrelated: fhir4.Observation | undefined;
+        let originalObservation: string | undefined;
+        jest
+          .spyOn(MeasureReportBuilder, "buildMeasureReports")
+          .mockImplementationOnce((...args) => {
+            const reports = buildReports(...args);
+            unrelated = JSON.parse(
+              JSON.stringify(reports[0].contained[0])
+            ) as fhir4.Observation;
+            originalObservation = JSON.stringify(unrelated);
+            reports[0].contained.unshift(unrelated);
+            return reports;
+          });
+
+        const output = await calculationService.calculateTestCases(
+          {
+            ...officeVisitMeasure,
+            testCaseConfiguration: { sdeIncluded, ravIncluded },
+          },
+          [testCaseOfficeVisit],
+          bundle,
+          [officeVisitValueSet]
+        );
+        const result = output.results[0];
+        expect(JSON.stringify(bundle)).toBe(originalBundle);
+        if (!sdeIncluded && !ravIncluded) {
+          expect(result.measureReport).toBeUndefined();
+          return;
+        }
+        const observations = result.measureReport.contained.filter(
+          (resource): resource is fhir4.Observation =>
+            resource !== unrelated && resource.resourceType === "Observation"
+        );
+        const expectedLinks = [
+          ...(sdeIncluded ? ["data-link-0"] : []),
+          ...(ravIncluded ? ["data-link-1"] : []),
+        ];
+        expect(
+          observations.map((observation) => ({
+            linkId: observation.extension[0].extension.find(
+              (item) => item.url === "populationId"
+            ).valueString,
+            value:
+              observation.valueBoolean ??
+              observation.valueQuantity?.value ??
+              observation.valueString,
+            name: observation.code.text,
+          }))
+        ).toEqual(
+          expectedLinks.map((linkId) => ({
+            linkId,
+            value,
+            name: "Shared display name",
+          }))
+        );
+        expect(JSON.stringify(unrelated)).toBe(originalObservation);
+        [
+          ...(result.supplementalData || []),
+          ...(result.riskAdjustment || []),
+        ].forEach((data) =>
+          expect(data).toMatchObject({
+            name: "Shared display name",
+            rawResult: value,
+          })
+        );
       }
     );
   });
