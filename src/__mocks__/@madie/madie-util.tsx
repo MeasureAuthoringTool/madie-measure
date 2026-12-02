@@ -112,6 +112,9 @@ export const useTerminologyServiceApi = jest.fn(() => ({
   checkLogin: jest.fn().mockResolvedValue(true),
   loginUMLS: jest.fn().mockResolvedValue("success"),
   getExpansion: jest.fn().mockResolvedValue([]),
+  getValueSetExpansionByUrlAndVersion: jest
+    .fn()
+    .mockResolvedValue({ valueSetExpansion: undefined }),
   getValueSetsExpansionForBundle: jest.fn().mockResolvedValue([]),
   getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
   getQdmValueSetsExpansion: jest.fn().mockResolvedValue([]),
