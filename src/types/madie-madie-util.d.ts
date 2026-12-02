@@ -131,6 +131,7 @@ declare module "@madie/madie-util" {
       inCorrectVersion: string;
       correctVersion?: string;
       draftVersion: string;
+      intendedFinalVersion?: string;
     }) => Promise<void>;
     isSubmitting?: boolean;
   }): JSX.Element | null;
@@ -188,6 +189,11 @@ declare module "@madie/madie-util" {
       searchCriteria?: MeasureSearchCriteria
     ): Promise<MeasureListDTO[] | undefined>;
     fetchMeasuresByIds(measureIds: string[]): Promise<MeasureListDTO[]>;
+    changeMeasureVersion(
+      id: string,
+      inCorrectVersion: string,
+      draftVersion: string
+    ): Promise<Measure>;
     searchMeasuresByCriteria(
       ownershipTypes: OwnershipType[],
       limit: string | number,
