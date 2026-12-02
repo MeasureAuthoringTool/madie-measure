@@ -85,6 +85,18 @@ declare module "@madie/madie-util" {
     pendingRoute: string;
   }
 
+  export interface ValueSetExpansionResult {
+    url: string;
+    version: string;
+    valueSetExpansion: string;
+    errorCode:
+      | "TOO_COSTLY"
+      | "BUSINESS_RULE"
+      | "NOT_SUPPORTED"
+      | "CODE_INVALID"
+      | "NOT_FOUND";
+  }
+
   export function shouldShowReviewCommentLink(args: {
     commentingEnabled?: boolean;
     currentUser?: string | null;
@@ -175,6 +187,10 @@ declare module "@madie/madie-util" {
     constructor(baseUrl: string, getAccessToken: () => string);
     checkLogin(): Promise<Boolean>;
     loginUMLS(apiKey: string): Promise<string>;
+    getValueSetExpansionByUrlAndVersion(
+      url: string,
+      version?: string
+    ): Promise<ValueSetExpansionResult>;
   }
 
   export function useTerminologyServiceApi(): TerminologyServiceApi;
