@@ -7,13 +7,12 @@ import {
   TextField,
 } from "@madie/madie-design-system/dist/react";
 import { IconButton, MenuItem, Tooltip } from "@mui/material";
-import useFhirDefinitionsServiceApi from "../../../../../../../../api/useFhirDefinitionsService";
 import useExecutionContext from "../../../../../../../routes/qiCore/useExecutionContext";
-import useMeasureModel from "../../../../../../../routes/qiCore/useMeasureModel";
 import { Coding, Extension, ValueSet } from "fhir/r4";
-import { getValueSetUrl } from "../../../../../../../../api/fhirDefinitionServiceUtilities";
+import { getValueSetUrlAndVersion } from "../../../../../../../../api/fhirDefinitionServiceUtilities";
 import AddElementButton from "../../../../../../../common/UIOnlyModelAgnostic/AddElementButton";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import { useTerminologyServiceApi } from "@madie/madie-util";
 
 const placeHolder = (label: string) => (
   <span style={{ color: "#717171" }}>{label}</span>
@@ -42,9 +41,8 @@ const CodingComponent = ({
   const [selectedConcept, setSelectedConcept] = useState<Coding>();
   const [expansionStatus, setExpansionStatus] = useState<ExpansionStatusType>();
 
-  const fhirDefinitionService = useRef(useFhirDefinitionsServiceApi());
+  const terminologyService = useRef(useTerminologyServiceApi());
   const { valueSetsState, executionContextReady } = useExecutionContext();
-  const measureModel = useMeasureModel();
 
   const isBindingRequired =
     structureDefinition.binding?.strength === "required";
@@ -94,14 +92,20 @@ const CodingComponent = ({
     if (structureDefinition) {
       // fetch expansion for binding if present
       if (structureDefinition.binding) {
-        const valueSetUrl = getValueSetUrl(
+        const valueSetMeta = getValueSetUrlAndVersion(
           structureDefinition.binding.valueSet
         );
         setExpansionStatus(ExpansionStatusType.EXPANDING);
-        fhirDefinitionService.current
-          .getValueSetDefinition(valueSetUrl, measureModel)
-          .then((valueSet) => {
-            if (valueSet.expansion) {
+        terminologyService.current
+          .getValueSetExpansionByUrlAndVersion(
+            valueSetMeta.url,
+            valueSetMeta.version
+          )
+          .then((valueSetExpansionResult) => {
+            if (valueSetExpansionResult.valueSetExpansion) {
+              const valueSet = JSON.parse(
+                valueSetExpansionResult.valueSetExpansion
+              );
               setAllValueSets((prev) => {
                 if (prev && includePrev) {
                   const combined = [...prev, valueSet];
@@ -120,7 +124,7 @@ const CodingComponent = ({
           .catch((error) => {
             setExpansionStatus(ExpansionStatusType.EXPANSION_FAILED);
             console.error(
-              `An error occurred while fetching binding valueSet: [${valueSetUrl}]`,
+              `An error occurred while fetching binding valueSet: [${valueSetMeta.url}]`,
               error
             );
           });
