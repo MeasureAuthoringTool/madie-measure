@@ -88,16 +88,18 @@ declare module "@madie/madie-util" {
     pendingRoute: string;
   }
 
+  export type ValueSetExpansionErrorCodes =
+    | "TOO_COSTLY"
+    | "BUSINESS_RULE"
+    | "NOT_SUPPORTED"
+    | "CODE_INVALID"
+    | "NOT_FOUND";
+
   export interface ValueSetExpansionResult {
     url: string;
     version: string;
     valueSetExpansion: string;
-    errorCode:
-      | "TOO_COSTLY"
-      | "BUSINESS_RULE"
-      | "NOT_SUPPORTED"
-      | "CODE_INVALID"
-      | "NOT_FOUND";
+    errorCode: ValueSetExpansionErrorCodes;
   }
 
   export function shouldShowReviewCommentLink(args: {
