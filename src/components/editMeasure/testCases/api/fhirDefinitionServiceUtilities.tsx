@@ -909,9 +909,10 @@ export function isComponentDataType(datatype) {
   }
 }
 
-export function getValueSetUrl(url: string) {
-  if (!url) return "";
-  return url.split("|").shift();
+export function getValueSetUrlAndVersion(url: string) {
+  if (!url) return { url: "", version: "" };
+  const [urlPart, versionPart] = url.split("|");
+  return { url: urlPart, version: versionPart || "" };
 }
 
 // MAT-9683 filter out attribute types that SMEs have deemed either can't be represented in the builder or wont be used in measures

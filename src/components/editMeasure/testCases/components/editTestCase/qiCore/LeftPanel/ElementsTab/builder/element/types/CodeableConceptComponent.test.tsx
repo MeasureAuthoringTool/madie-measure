@@ -4,25 +4,15 @@ import { ElementDefinition, ValueSet } from "fhir/r4";
 import { Model } from "@madie/madie-models";
 import userEvent from "@testing-library/user-event";
 import { ExecutionContextProvider } from "../../../../../../../routes/qiCore/ExecutionContext";
-import axios from "../../../../../../../../../../../api/axios-instance";
-import {
-  ApiContextProvider,
-  ServiceConfig,
-} from "../../../../../../../../../../../api/ServiceContext";
 import CodeableConceptComponent from "./CodeableConceptComponent";
 import { FormikProvider, FormikContextType } from "formik";
+import {
+  useTerminologyServiceApi,
+  type TerminologyServiceApi,
+} from "@madie/madie-util";
 
-jest.mock("../../../../../../../../../../../api/axios-instance");
-
-const mockedAxios = axios as jest.Mocked<typeof axios>;
 const mockSetFieldValue = jest.fn();
 const mockSetFieldTouched = jest.fn();
-
-const mockConfig = {
-  fhirService: {
-    baseUrl: "fhirService.com",
-  },
-} as unknown as ServiceConfig;
 
 const mockBindingValueSet = {
   resourceType: "ValueSet",
@@ -44,6 +34,15 @@ const mockBindingValueSet = {
     ],
   },
 } as ValueSet;
+
+const useTerminologyServiceApiMock =
+  useTerminologyServiceApi as jest.Mock<TerminologyServiceApi>;
+
+useTerminologyServiceApiMock.mockImplementation(() => ({
+  getValueSetExpansionByUrlAndVersion: jest.fn().mockResolvedValue({
+    valueSetExpansion: JSON.stringify(mockBindingValueSet),
+  }),
+}));
 
 const mockStructureDefinition = {
   binding: {
@@ -89,35 +88,28 @@ describe("CodeableConceptComponent Tests", () => {
     };
 
     const mockFormik = createMockFormik({ "test-label": value });
-
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
-    });
-
     render(
-      <ApiContextProvider value={mockConfig}>
-        <ExecutionContextProvider
-          value={{
-            measureState: [{ model: Model.QICORE } as any, jest.fn()],
-            bundleState: [null, jest.fn()],
-            valueSetsState: [null, jest.fn()],
-            executionContextReady: true,
-            executing: false,
-            setExecuting: jest.fn(),
-            contextFailure: false,
-          }}
-        >
-          <FormikProvider value={mockFormik}>
-            <CodeableConceptComponent
-              canEdit={true}
-              structureDefinition={mockStructureDefinition}
-              label="test-label"
-              value={value}
-              addTitle={"Codeable"}
-            />
-          </FormikProvider>
-        </ExecutionContextProvider>
-      </ApiContextProvider>
+      <ExecutionContextProvider
+        value={{
+          measureState: [{ model: Model.QICORE } as any, jest.fn()],
+          bundleState: [null, jest.fn()],
+          valueSetsState: [null, jest.fn()],
+          executionContextReady: true,
+          executing: false,
+          setExecuting: jest.fn(),
+          contextFailure: false,
+        }}
+      >
+        <FormikProvider value={mockFormik}>
+          <CodeableConceptComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={value}
+            addTitle={"Codeable"}
+          />
+        </FormikProvider>
+      </ExecutionContextProvider>
     );
 
     expect(screen.getByText("Add Coding")).toBeInTheDocument();
@@ -192,35 +184,28 @@ describe("CodeableConceptComponent Tests", () => {
     };
 
     const mockFormik = createMockFormik({ "test-label": value });
-
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
-    });
-
     render(
-      <ApiContextProvider value={mockConfig}>
-        <ExecutionContextProvider
-          value={{
-            measureState: [{ model: Model.QICORE } as any, jest.fn()],
-            bundleState: [null, jest.fn()],
-            valueSetsState: [null, jest.fn()],
-            executionContextReady: true,
-            executing: false,
-            setExecuting: jest.fn(),
-            contextFailure: false,
-          }}
-        >
-          <FormikProvider value={mockFormik}>
-            <CodeableConceptComponent
-              canEdit={true}
-              structureDefinition={mockStructureDefinition}
-              label="test-label"
-              value={value}
-              addTitle={"Codeable"}
-            />
-          </FormikProvider>
-        </ExecutionContextProvider>
-      </ApiContextProvider>
+      <ExecutionContextProvider
+        value={{
+          measureState: [{ model: Model.QICORE } as any, jest.fn()],
+          bundleState: [null, jest.fn()],
+          valueSetsState: [null, jest.fn()],
+          executionContextReady: true,
+          executing: false,
+          setExecuting: jest.fn(),
+          contextFailure: false,
+        }}
+      >
+        <FormikProvider value={mockFormik}>
+          <CodeableConceptComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={value}
+            addTitle={"Codeable"}
+          />
+        </FormikProvider>
+      </ExecutionContextProvider>
     );
 
     const addButton = screen.getByText("Add Coding");
@@ -257,35 +242,28 @@ describe("CodeableConceptComponent Tests", () => {
     };
 
     const mockFormik = createMockFormik({ "test-label": value });
-
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
-    });
-
     render(
-      <ApiContextProvider value={mockConfig}>
-        <ExecutionContextProvider
-          value={{
-            measureState: [{ model: Model.QICORE } as any, jest.fn()],
-            bundleState: [null, jest.fn()],
-            valueSetsState: [null, jest.fn()],
-            executionContextReady: true,
-            executing: false,
-            setExecuting: jest.fn(),
-            contextFailure: false,
-          }}
-        >
-          <FormikProvider value={mockFormik}>
-            <CodeableConceptComponent
-              canEdit={true}
-              structureDefinition={mockStructureDefinition}
-              label="test-label"
-              value={value}
-              addTitle={"Codeable"}
-            />
-          </FormikProvider>
-        </ExecutionContextProvider>
-      </ApiContextProvider>
+      <ExecutionContextProvider
+        value={{
+          measureState: [{ model: Model.QICORE } as any, jest.fn()],
+          bundleState: [null, jest.fn()],
+          valueSetsState: [null, jest.fn()],
+          executionContextReady: true,
+          executing: false,
+          setExecuting: jest.fn(),
+          contextFailure: false,
+        }}
+      >
+        <FormikProvider value={mockFormik}>
+          <CodeableConceptComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={value}
+            addTitle={"Codeable"}
+          />
+        </FormikProvider>
+      </ExecutionContextProvider>
     );
 
     // Find and click the delete button for the first coding
@@ -326,35 +304,28 @@ describe("CodeableConceptComponent Tests", () => {
     };
 
     const mockFormik = createMockFormik({ "test-label": value });
-
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
-    });
-
     render(
-      <ApiContextProvider value={mockConfig}>
-        <ExecutionContextProvider
-          value={{
-            measureState: [{ model: Model.QICORE } as any, jest.fn()],
-            bundleState: [null, jest.fn()],
-            valueSetsState: [null, jest.fn()],
-            executionContextReady: true,
-            executing: false,
-            setExecuting: jest.fn(),
-            contextFailure: false,
-          }}
-        >
-          <FormikProvider value={mockFormik}>
-            <CodeableConceptComponent
-              canEdit={true}
-              structureDefinition={mockStructureDefinition}
-              label="test-label"
-              value={value}
-              addTitle={"Codeable"}
-            />
-          </FormikProvider>
-        </ExecutionContextProvider>
-      </ApiContextProvider>
+      <ExecutionContextProvider
+        value={{
+          measureState: [{ model: Model.QICORE } as any, jest.fn()],
+          bundleState: [null, jest.fn()],
+          valueSetsState: [null, jest.fn()],
+          executionContextReady: true,
+          executing: false,
+          setExecuting: jest.fn(),
+          contextFailure: false,
+        }}
+      >
+        <FormikProvider value={mockFormik}>
+          <CodeableConceptComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={value}
+            addTitle={"Codeable"}
+          />
+        </FormikProvider>
+      </ExecutionContextProvider>
     );
 
     // Find and click the delete button for the only coding element
@@ -398,33 +369,28 @@ describe("CodeableConceptComponent Tests", () => {
       dirty: true,
       isValid: true,
     } as unknown as FormikContextType<any>;
-
-    mockedAxios.get.mockResolvedValue({ data: mockBindingValueSet });
-
     render(
-      <ApiContextProvider value={mockConfig}>
-        <ExecutionContextProvider
-          value={{
-            measureState: [{ model: Model.QICORE } as any, jest.fn()],
-            bundleState: [null, jest.fn()],
-            valueSetsState: [null, jest.fn()],
-            executionContextReady: true,
-            executing: false,
-            setExecuting: jest.fn(),
-            contextFailure: false,
-          }}
-        >
-          <FormikProvider value={mockFormik}>
-            <CodeableConceptComponent
-              canEdit={true}
-              structureDefinition={mockStructureDefinition}
-              label="test-label"
-              value={currentValue}
-              addTitle={"Codeable"}
-            />
-          </FormikProvider>
-        </ExecutionContextProvider>
-      </ApiContextProvider>
+      <ExecutionContextProvider
+        value={{
+          measureState: [{ model: Model.QICORE } as any, jest.fn()],
+          bundleState: [null, jest.fn()],
+          valueSetsState: [null, jest.fn()],
+          executionContextReady: true,
+          executing: false,
+          setExecuting: jest.fn(),
+          contextFailure: false,
+        }}
+      >
+        <FormikProvider value={mockFormik}>
+          <CodeableConceptComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={currentValue}
+            addTitle={"Codeable"}
+          />
+        </FormikProvider>
+      </ExecutionContextProvider>
     );
 
     const deleteButton = screen.getByTestId(
@@ -460,36 +426,29 @@ describe("CodeableConceptComponent Tests", () => {
       "Patient.extension[0].valueCodeableConcept": value,
     });
     const onChangeForExtension = jest.fn();
-
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
-    });
-
     render(
-      <ApiContextProvider value={mockConfig}>
-        <ExecutionContextProvider
-          value={{
-            measureState: [{ model: Model.QICORE } as any, jest.fn()],
-            bundleState: [null, jest.fn()],
-            valueSetsState: [null, jest.fn()],
-            executionContextReady: true,
-            executing: false,
-            setExecuting: jest.fn(),
-            contextFailure: false,
-          }}
-        >
-          <FormikProvider value={mockFormik}>
-            <CodeableConceptComponent
-              canEdit={true}
-              structureDefinition={mockStructureDefinition}
-              label="Patient.extension[0].valueCodeableConcept"
-              value={value}
-              addTitle={"Codeable"}
-              onChangeForExtension={onChangeForExtension}
-            />
-          </FormikProvider>
-        </ExecutionContextProvider>
-      </ApiContextProvider>
+      <ExecutionContextProvider
+        value={{
+          measureState: [{ model: Model.QICORE } as any, jest.fn()],
+          bundleState: [null, jest.fn()],
+          valueSetsState: [null, jest.fn()],
+          executionContextReady: true,
+          executing: false,
+          setExecuting: jest.fn(),
+          contextFailure: false,
+        }}
+      >
+        <FormikProvider value={mockFormik}>
+          <CodeableConceptComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="Patient.extension[0].valueCodeableConcept"
+            value={value}
+            addTitle={"Codeable"}
+            onChangeForExtension={onChangeForExtension}
+          />
+        </FormikProvider>
+      </ExecutionContextProvider>
     );
 
     // Wait for value set to load
