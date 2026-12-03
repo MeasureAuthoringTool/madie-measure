@@ -4,58 +4,47 @@ import userEvent from "@testing-library/user-event";
 import { Formik } from "formik";
 import { ExecutionContextProvider } from "../../../../../../../routes/qiCore/ExecutionContext";
 import QuantityComponent from "./QuantityComponent";
-import useFhirDefinitionsServiceApi, {
-  FhirDefinitionsServiceApi,
-} from "../../../../../../../../api/useFhirDefinitionsService";
 import {
   useTerminologyServiceApi,
   type TerminologyServiceApi,
 } from "@madie/madie-util";
 
-jest.mock("../../../../../../../../api/useFhirDefinitionsService");
-
-const useFhirDefinitionsServiceApiMock =
-  useFhirDefinitionsServiceApi as jest.Mock<FhirDefinitionsServiceApi>;
-
-useFhirDefinitionsServiceApiMock.mockImplementation(
-  () =>
-    ({
-      getValueSetDefinition: jest.fn().mockResolvedValue({
-        resourceType: "ValueSet",
-        url: "http://hl7.org/fhir/ValueSet/quantity-comparator",
-        expansion: {
-          contains: [
-            {
-              system: "http://hl7.org/fhir/quantity-comparator",
-              code: "<",
-              display: "Less than",
-            },
-            {
-              system: "http://hl7.org/fhir/quantity-comparator",
-              code: "<=",
-              display: "Less or Equal to",
-            },
-            {
-              system: "http://hl7.org/fhir/quantity-comparator",
-              code: ">=",
-              display: "Greater or Equal to",
-            },
-            {
-              system: "http://hl7.org/fhir/quantity-comparator",
-              code: ">",
-              display: "Greater than",
-            },
-          ],
-        },
-      }),
-    } as unknown as FhirDefinitionsServiceApi)
-);
+const mockComparatorValueSet = {
+  resourceType: "ValueSet",
+  url: "http://hl7.org/fhir/ValueSet/quantity-comparator",
+  expansion: {
+    contains: [
+      {
+        system: "http://hl7.org/fhir/quantity-comparator",
+        code: "<",
+        display: "Less than",
+      },
+      {
+        system: "http://hl7.org/fhir/quantity-comparator",
+        code: "<=",
+        display: "Less or Equal to",
+      },
+      {
+        system: "http://hl7.org/fhir/quantity-comparator",
+        code: ">=",
+        display: "Greater or Equal to",
+      },
+      {
+        system: "http://hl7.org/fhir/quantity-comparator",
+        code: ">",
+        display: "Greater than",
+      },
+    ],
+  },
+};
 
 const useTerminologyServiceApiMock =
   useTerminologyServiceApi as jest.Mock<TerminologyServiceApi>;
 
 useTerminologyServiceApiMock.mockImplementation(() => ({
-  getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
+  getValueSetExpansionByUrlAndVersion: jest.fn().mockResolvedValue({
+    valueSetExpansion: JSON.stringify(mockComparatorValueSet),
+  }),
 }));
 
 const renderWithFormik = ({
