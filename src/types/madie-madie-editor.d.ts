@@ -199,8 +199,7 @@ declare module "@madie/madie-editor" {
     checkContext: boolean,
     terminologyServiceApi: TerminologyServiceApi,
     qdmApi: QdmElmTranslationServiceApi,
-    fhirApi: FhirElmTranslationServiceApi,
-    model: string
+    fhirApi: FhirElmTranslationServiceApi
   ) => Promise<ValidationResult>;
   export const synchingEditorCqlContent: (
     editorVal: string,

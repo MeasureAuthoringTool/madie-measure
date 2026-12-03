@@ -394,8 +394,7 @@ export default function MeasureInformation(props: MeasureInformationProps) {
               true,
               terminologyServiceApi,
               qdmElmTranslationService,
-              fhirElmTranslationService,
-              measure?.model
+              fhirElmTranslationService
             );
             if (cqlErrors.length === 0 && errors.length === 0) {
               var updatedElm = JSON.stringify(translation);

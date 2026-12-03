@@ -279,8 +279,7 @@ const MeasureEditor = ({ measureCanEdit, measureLockedBy }) => {
         true,
         terminologyServiceApi,
         qdmElmTranslationApi,
-        fhirServiceApi,
-        measure?.model
+        fhirServiceApi
       );
       const isQdm = measure?.model === Model.QDM_5_6;
       const usings = new CqlAntlr(cql).parse().usings;
