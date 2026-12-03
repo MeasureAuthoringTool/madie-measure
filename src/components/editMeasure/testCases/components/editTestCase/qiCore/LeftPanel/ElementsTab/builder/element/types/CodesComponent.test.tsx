@@ -1,7 +1,6 @@
 import * as React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import CodesComponent from "./CodesComponent";
-import axios from "../../../../../../../../../../../api/axios-instance";
 import userEvent from "@testing-library/user-event";
 import {
   ApiContextProvider,
@@ -10,6 +9,15 @@ import {
 import { ElementDefinition } from "fhir/r4";
 import { Model } from "@madie/madie-models";
 import { ExecutionContextProvider } from "../../../../../../../routes/qiCore/ExecutionContext";
+import { VALUE_SET_EXPANSION_ERROR_MESSAGES } from "./TypeUtil";
+
+const mockGetValueSetExpansion = jest.fn();
+jest.mock("@madie/madie-util", () => ({
+  useTerminologyServiceApi: () => ({
+    getValueSetExpansionByUrlAndVersion: mockGetValueSetExpansion,
+  }),
+  useOktaTokens: () => ({ getAccessToken: () => "test.jwt" }),
+}));
 
 const mockConfig = {
   fhirService: {
@@ -183,8 +191,6 @@ const resource = {
   ],
 } as any;
 
-const oids = ["2.16.840.1.113762.1.4.1", "2.16.840.1.113762.1.4.1021.103"];
-
 const mockExpansionResponseWithExtension = {
   resourceType: "ValueSet",
   id: "birthsex",
@@ -209,63 +215,7 @@ const mockExpansionResponseWithExtension = {
   },
 };
 
-const valueSetsExpansion = [
-  {
-    resourceType: "ValueSet",
-    id: "2.16.840.1.113762.1.4.1",
-    name: "ONCAdministrativeSex",
-    title: "ONC Administrative Sex",
-    status: "active",
-    expansion: {
-      contains: [
-        {
-          system:
-            "http://terminology.hl7.org/CodeSystem/v3-AdministrativeGender",
-          inactive: true,
-          version: "2023-02-01",
-          code: "F",
-          display: "Female",
-        },
-        {
-          system:
-            "http://terminology.hl7.org/CodeSystem/v3-AdministrativeGender",
-          inactive: true,
-          version: "2023-02-01",
-          code: "M",
-          display: "Male",
-        },
-      ],
-    },
-  },
-  {
-    resourceType: "ValueSet",
-    id: "2.16.840.1.113762.1.4.1021.103",
-    name: "OtherOrUnknownOrRefusedToAnswer",
-    title: "Other or unknown or refused to answer",
-    status: "active",
-    expansion: {
-      contains: [
-        {
-          code: "ASKU",
-          display: "asked but unknown",
-        },
-        {
-          code: "OTH",
-          display: "other",
-        },
-        {
-          code: "UNK",
-          display: "unknown",
-        },
-      ],
-    },
-  },
-];
-
 const onChangeMock = jest.fn();
-
-jest.mock("../../../../../../../../../../../api/axios-instance");
-const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 const renderWithExecutionContext = (ui: React.ReactElement) =>
   render(
@@ -278,25 +228,13 @@ const renderWithExecutionContext = (ui: React.ReactElement) =>
     </ExecutionContextProvider>
   );
 
-const mockGetValueSetsExpansionForUrls = jest.fn();
-
-jest.mock("@madie/madie-util", () => ({
-  useOktaTokens: () => ({ getAccessToken: () => "test.jwt" }),
-  useTerminologyServiceApi: () => ({
-    getValueSetsExpansionForUrls: (...args) =>
-      mockGetValueSetsExpansionForUrls(...args),
-  }),
-}));
-
 describe("Codes Component", () => {
   afterEach(() => {
     jest.clearAllMocks();
   });
   beforeEach(() => {
-    mockedAxios.get.mockImplementation((url) => {
-      if (url.endsWith("/value-set-definition?url=" + valueSetUrl)) {
-        return Promise.resolve({ data: mockExpansionResponse });
-      }
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockExpansionResponse),
     });
   });
   it("Should render codes component with appropriate options retrieved from API", async () => {
@@ -312,11 +250,9 @@ describe("Codes Component", () => {
         />
       </ApiContextProvider>
     );
-    expect(axios.get).toHaveBeenCalledWith(
-      "fhirService.com/fhir/models/qicore/resources/value-set-definition?url=" +
-        valueSetUrl,
-      { headers: { Authorization: "Bearer test.jwt" } }
-    );
+    await waitFor(() => {
+      expect(mockGetValueSetExpansion).toHaveBeenCalledWith(valueSetUrl, "");
+    });
 
     const codeSelectInput = screen.getByTestId("code-selector-input-Gender");
     expect(codeSelectInput).toHaveValue("female");
@@ -331,21 +267,17 @@ describe("Codes Component", () => {
   });
 
   it("Should use the code when a concept has no display name", async () => {
-    mockedAxios.get.mockImplementation((url) => {
-      if (url.endsWith("/value-set-definition?url=" + valueSetUrl)) {
-        return Promise.resolve({
-          data: {
-            expansion: {
-              contains: [
-                { code: "POA-Y", display: null },
-                { code: "POA-1", display: "" },
-                { code: "POA-2" },
-                { code: "POA-3", display: "   " },
-              ],
-            },
-          },
-        });
-      }
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify({
+        expansion: {
+          contains: [
+            { code: "POA-Y", display: null },
+            { code: "POA-1", display: "" },
+            { code: "POA-2" },
+            { code: "POA-3", display: "   " },
+          ],
+        },
+      }),
     });
 
     renderWithExecutionContext(
@@ -375,11 +307,8 @@ describe("Codes Component", () => {
   });
 
   it("Should ignore generating the options when expansion call fails", async () => {
-    mockedAxios.get.mockImplementation((url) => {
-      if (url.endsWith("expand")) {
-        return Promise.reject({ data: "unknown error" });
-      }
-    });
+    mockGetValueSetExpansion.mockRejectedValue(new Error("expand failed"));
+
     renderWithExecutionContext(
       <ApiContextProvider value={mockConfig}>
         <CodesComponent
@@ -392,11 +321,10 @@ describe("Codes Component", () => {
         />
       </ApiContextProvider>
     );
-    expect(axios.get).toHaveBeenCalledWith(
-      "fhirService.com/fhir/models/qicore/resources/value-set-definition?url=" +
-        valueSetUrl,
-      { headers: { Authorization: "Bearer test.jwt" } }
-    );
+
+    await waitFor(() => {
+      expect(mockGetValueSetExpansion).toHaveBeenCalledWith(valueSetUrl, "");
+    });
 
     const codeSelectInput = screen.getByTestId("code-selector-input-Gender");
     expect(codeSelectInput).toHaveValue("female");
@@ -410,11 +338,34 @@ describe("Codes Component", () => {
     });
   });
 
-  it("Should flatten nested contains entries into selectable options", async () => {
-    mockedAxios.get.mockImplementation((url) => {
-      if (url.endsWith("/value-set-definition?url=" + valueSetUrl)) {
-        return Promise.resolve({ data: mockNestedExpansionResponse });
-      }
+  it("Should display an error message when the expansion call fails", async () => {
+    mockGetValueSetExpansion.mockRejectedValue(new Error("expand failed"));
+
+    renderWithExecutionContext(
+      <ApiContextProvider value={mockConfig}>
+        <CodesComponent
+          canEdit={true}
+          label={"Gender"}
+          value={"female"}
+          onChange={onChangeMock}
+          fieldRequired
+          structureDefinition={structureDefinition}
+        />
+      </ApiContextProvider>
+    );
+
+    await waitFor(() => {
+      expect(mockGetValueSetExpansion).toHaveBeenCalledWith(valueSetUrl, "");
+    });
+
+    expect(
+      await screen.findByTestId("code-selector-Gender-helper-text")
+    ).toHaveTextContent(VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE);
+  });
+
+  it("Should flatten nested contains entries into the options list", async () => {
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockNestedExpansionResponse),
     });
 
     renderWithExecutionContext(
@@ -422,7 +373,7 @@ describe("Codes Component", () => {
         <CodesComponent
           canEdit={true}
           label={"Gender"}
-          value={"child-a"}
+          value={"parent"}
           onChange={onChangeMock}
           fieldRequired
           structureDefinition={structureDefinition}
@@ -434,15 +385,9 @@ describe("Codes Component", () => {
     userEvent.click(codeSelect);
 
     expect(await screen.findByTestId("code-option-parent")).toBeInTheDocument();
-    expect(
-      await screen.findByTestId("code-option-child-a")
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByTestId("code-option-child-b")
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByTestId("code-option-grandchild")
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("code-option-child-a")).toBeInTheDocument();
+    expect(screen.getByTestId("code-option-child-b")).toBeInTheDocument();
+    expect(screen.getByTestId("code-option-grandchild")).toBeInTheDocument();
   });
 
   it("Should disable the input if user cannot edit", async () => {
@@ -458,11 +403,10 @@ describe("Codes Component", () => {
         />
       </ApiContextProvider>
     );
-    expect(axios.get).toHaveBeenCalledWith(
-      "fhirService.com/fhir/models/qicore/resources/value-set-definition?url=" +
-        valueSetUrl,
-      { headers: { Authorization: "Bearer test.jwt" } }
-    );
+
+    await waitFor(() => {
+      expect(mockGetValueSetExpansion).toHaveBeenCalledWith(valueSetUrl, "");
+    });
 
     const codeSelect = screen.getByRole("textbox", { name: "Gender" });
     expect(codeSelect).toHaveTextContent("female");
@@ -470,21 +414,13 @@ describe("Codes Component", () => {
   });
 
   describe("Test CodesComponent for simple extension codes", () => {
-    afterEach(() => {
-      jest.clearAllMocks();
-    });
     beforeEach(() => {
-      mockedAxios.get.mockImplementation((url) => {
-        if (
-          url ===
-          "fhirService.com/fhir/models/qicore/resources/value-set-definition?url=http://hl7.org/fhir/us/core/ValueSet/birthsex"
-        ) {
-          return Promise.resolve({ data: mockExpansionResponseWithExtension });
-        }
+      mockGetValueSetExpansion.mockResolvedValue({
+        valueSetExpansion: JSON.stringify(mockExpansionResponseWithExtension),
       });
-      mockGetValueSetsExpansionForUrls.mockResolvedValue(valueSetsExpansion);
     });
-    it("should fetch value set expansion", async () => {
+
+    it("should fetch value set expansion for the binding value set", async () => {
       renderWithExecutionContext(
         <ApiContextProvider value={mockConfig}>
           <CodesComponent
@@ -498,18 +434,17 @@ describe("Codes Component", () => {
           />
         </ApiContextProvider>
       );
-      expect(axios.get).toHaveBeenCalledWith(
-        "fhirService.com/fhir/models/qicore/resources/value-set-definition?url=http://hl7.org/fhir/us/core/ValueSet/birthsex",
-        { headers: { Authorization: "Bearer test.jwt" } }
-      );
 
       await waitFor(() => {
-        expect(mockGetValueSetsExpansionForUrls).toHaveBeenCalled();
+        expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+          "http://hl7.org/fhir/us/core/ValueSet/birthsex",
+          ""
+        );
       });
     });
 
-    it("should render the codes component with options from the value set expansion", async () => {
-      renderWithExecutionContext(
+    it("should render the codes component with the value derived from the resource extension", async () => {
+      render(
         <ApiContextProvider value={mockConfig}>
           <CodesComponent
             canEdit={true}
@@ -529,15 +464,7 @@ describe("Codes Component", () => {
       expect(codeSelectInput).toHaveValue("M");
     });
 
-    it("test get value set definition does not have expansion or compose.include", async () => {
-      mockedAxios.get.mockImplementation((url) => {
-        if (
-          url ===
-          "fhirService.com/fhir/models/qicore/resources/value-set-definition?url=http://hl7.org/fhir/us/core/ValueSet/birthsex"
-        ) {
-          return Promise.reject({ error: "error" });
-        }
-      });
+    it("sets no codes when value set expansion does not contain an expansion (only compose.include)", async () => {
       renderWithExecutionContext(
         <ApiContextProvider value={mockConfig}>
           <CodesComponent
@@ -551,12 +478,12 @@ describe("Codes Component", () => {
           />
         </ApiContextProvider>
       );
-      expect(axios.get).toHaveBeenCalledWith(
-        "fhirService.com/fhir/models/qicore/resources/value-set-definition?url=http://hl7.org/fhir/us/core/ValueSet/birthsex",
-        { headers: { Authorization: "Bearer test.jwt" } }
-      );
+
       await waitFor(() => {
-        expect(mockGetValueSetsExpansionForUrls).not.toHaveBeenCalled();
+        expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+          "http://hl7.org/fhir/us/core/ValueSet/birthsex",
+          ""
+        );
       });
 
       const birthSexInput = screen.getByTestId(
@@ -566,40 +493,28 @@ describe("Codes Component", () => {
       expect(birthSexInput).toHaveValue("");
     });
 
-    it("calls getCodes with ValueSet URLs when valueSet definition has compose.include.valueSet", async () => {
-      const getValueSetDefinitionMock = jest
-        .fn()
-        .mockResolvedValue(mockExpansionResponseWithExtension);
+    it("handles rejection when fetching value set expansion for the binding", async () => {
+      mockGetValueSetExpansion.mockRejectedValue(new Error("error"));
 
-      mockGetValueSetsExpansionForUrls.mockResolvedValue(valueSetsExpansion);
-
-      jest
-        .spyOn(
-          require("../../../../../../../../api/useFhirDefinitionsService"),
-          "default"
-        )
-        .mockReturnValue({
-          getValueSetDefinition: getValueSetDefinitionMock,
-        });
-
-      render(
-        <CodesComponent
-          canEdit={true}
-          label="Patient.extension[2].value[x]"
-          value={undefined}
-          onChange={onChangeMock}
-          fieldRequired
-          structureDefinition={structureDefinitionWithExtension}
-          resource={resource}
-        />
+      renderWithExecutionContext(
+        <ApiContextProvider value={mockConfig}>
+          <CodesComponent
+            canEdit={true}
+            label={"Patient.extension[2].value[x]"}
+            value={undefined}
+            onChange={onChangeMock}
+            fieldRequired
+            structureDefinition={structureDefinitionWithExtension}
+            resource={resource}
+          />
+        </ApiContextProvider>
       );
 
       await waitFor(() => {
-        // ValueSet URLs should be extracted and getCodes called
-        expect(mockGetValueSetsExpansionForUrls).toHaveBeenCalledWith([
-          "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1",
-          "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1021.103",
-        ]);
+        expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+          "http://hl7.org/fhir/us/core/ValueSet/birthsex",
+          ""
+        );
       });
     });
 
