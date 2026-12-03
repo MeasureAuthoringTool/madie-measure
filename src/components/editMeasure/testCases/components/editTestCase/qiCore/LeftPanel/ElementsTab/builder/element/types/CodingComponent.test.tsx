@@ -989,8 +989,8 @@ describe("CodingComponent Tests", () => {
     });
   });
 
-  it("displays an error message on the Select when value set expansion fails", async () => {
-    mockStructureDefinition.binding.strength = "example";
+  it("displays an error message on the Select when required binding value set expansion fails", async () => {
+    mockStructureDefinition.binding.strength = "required";
     mockGetValueSetExpansion.mockRejectedValue(new Error("Expansion failed"));
 
     render(
@@ -1020,6 +1020,46 @@ describe("CodingComponent Tests", () => {
     expect(
       await screen.findByTestId("value-set-selector-test-label-helper-text")
     ).toHaveTextContent(VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE);
+  });
+
+  it("does not display an error message on the Select when non-required binding value set expansion fails", async () => {
+    mockStructureDefinition.binding.strength = "example";
+    mockGetValueSetExpansion.mockRejectedValue(new Error("Expansion failed"));
+
+    render(
+      <ApiContextProvider value={mockConfig}>
+        <ExecutionContextProvider
+          value={{
+            measureState: [{ model: Model.QICORE } as any, jest.fn()],
+            bundleState: [null, jest.fn()],
+            valueSetsState: [[mockMeasureValueSet], jest.fn()],
+            executionContextReady: true,
+            executing: false,
+            setExecuting: jest.fn(),
+            contextFailure: false,
+          }}
+        >
+          <CodingComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={null}
+            onChange={mockOnChange}
+          />
+        </ExecutionContextProvider>
+      </ApiContextProvider>
+    );
+
+    await waitFor(() => {
+      expect(mockGetValueSetExpansion).toHaveBeenCalled();
+    });
+
+    expect(
+      screen.queryByTestId("value-set-selector-test-label-helper-text")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE)
+    ).not.toBeInTheDocument();
   });
 
   it("test CodingComponent includePrev set to false", async () => {

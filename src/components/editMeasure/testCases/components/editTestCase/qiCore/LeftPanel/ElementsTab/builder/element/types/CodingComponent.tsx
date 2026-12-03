@@ -126,7 +126,7 @@ const CodingComponent = ({
                 return [valueSet];
               });
               setExpansionErrorMessage(null);
-            } else {
+            } else if (isBindingRequired) {
               setExpansionErrorMessage(
                 getExpansionErrorMessage(valueSetExpansionResult)
               );
@@ -135,9 +135,11 @@ const CodingComponent = ({
           })
           .catch((error) => {
             setExpansionStatus(ExpansionStatusType.EXPANSION_FAILED);
-            setExpansionErrorMessage(
-              VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE
-            );
+            if (isBindingRequired) {
+              setExpansionErrorMessage(
+                VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE
+              );
+            }
             console.error(
               `An error occurred while fetching binding valueSet: [${valueSetMeta.url}]`,
               error
