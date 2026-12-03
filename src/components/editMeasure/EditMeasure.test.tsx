@@ -28,6 +28,7 @@ import {
   MeasureServiceApi,
   measureStore,
   shouldShowReviewCommentLink,
+  countUnreadComments,
   useFeatureFlags,
   useOktaTokens,
   useUserRoles,
@@ -289,6 +290,7 @@ jest.mock("@madie/madie-util", () => ({
     style,
     dataTestId,
     commentCount,
+    unreadCount,
   }: any) => (
     <button
       type="button"
@@ -298,6 +300,7 @@ jest.mock("@madie/madie-util", () => ({
       onClick={onClick}
     >
       {commentCount === undefined ? "Comments" : `Comments (${commentCount})`}
+      {unreadCount > 0 && <span data-testid="unread-count">{unreadCount}</span>}
     </button>
   ),
   countComments: (comments: any[], hasReviewNote?: boolean) =>
@@ -305,6 +308,7 @@ jest.mock("@madie/madie-util", () => ({
       (total, comment) => total + 1 + (comment.replies?.length ?? 0),
       hasReviewNote ? 1 : 0
     ),
+  countUnreadComments: jest.fn(() => 0),
   useDocumentTitle: jest.fn(),
   useOktaTokens: jest.fn(() => ({
     getAccessToken: () => "test.jwt",
@@ -381,6 +385,7 @@ const renderRouter = (
 
 describe("EditMeasure Component", () => {
   beforeEach(() => {
+    (countUnreadComments as jest.Mock).mockReturnValue(0);
     (routeHandlerStore as any).state = { canTravel: false, pendingPath: "" };
     measureStore.state.mockImplementation(() => measure);
     measure.model = Model.QICORE_6_0_0;
@@ -541,6 +546,26 @@ describe("EditMeasure Component", () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId("review-comments-link").parentElement).toBe(
       screen.getByTestId("minimized-alert-control").parentElement
+    );
+  });
+
+  it("passes the current user and unread total to the measure header", async () => {
+    const comments = [{ id: "c1", readByUsers: ["another user"] }];
+    (shouldShowReviewCommentLink as jest.Mock).mockReturnValue(true);
+    (countUnreadComments as jest.Mock).mockReturnValue(1);
+    (useReviewComments as jest.Mock).mockReturnValue({
+      ...mockReviewComments,
+      comments,
+      review: { markedForReviewAt: "2026-08-12T09:00:00" },
+      hasUnreadReviewNote: true,
+    });
+
+    renderRouter();
+    expect(await screen.findByTestId("unread-count")).toHaveTextContent("1");
+    expect(countUnreadComments).toHaveBeenLastCalledWith(
+      comments,
+      "test user",
+      true
     );
   });
 
