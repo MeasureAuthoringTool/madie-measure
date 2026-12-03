@@ -7,8 +7,10 @@ import {
   ExecutionResult,
   MRCalculationOutput,
   PopulationResult,
+  SDEResult,
 } from "fqm-execution";
 import { prettyFHIRObject } from "fqm-execution/build/calculation/ClauseResultsBuilder";
+import MeasureReportBuilder from "fqm-execution/build/calculation/MeasureReportBuilder";
 import { FHIRWrapper } from "cql-exec-fhir";
 import {
   Group,
@@ -18,7 +20,13 @@ import {
   TestCase,
   StratificationExpectedValue,
 } from "@madie/madie-models";
-import { Bundle, ValueSet } from "fhir/r4";
+import {
+  Bundle,
+  Element,
+  Measure as FhirMeasure,
+  MeasureReport,
+  ValueSet,
+} from "fhir/r4";
 import * as _ from "lodash";
 
 import { PopulationType as FqmPopulationType } from "fqm-execution/build/types/Enums";
@@ -195,6 +203,13 @@ export class CalculationService {
         valueSets
       );
 
+    const reports = Array.isArray(calculationOutput.results)
+      ? calculationOutput.results
+      : [calculationOutput.results];
+    reports.forEach((report) =>
+      this.addMeasureReportLinkIds(measureBundle, report)
+    );
+
     // set onto window for any environment debug purposes
     if (localStorage.getItem("madieDebug") || (window as any).madieDebug) {
       // eslint-disable-next-line no-console
@@ -213,24 +228,161 @@ export class CalculationService {
     ravIncluded: boolean
   ): Promise<CalculationOutput<any>> {
     try {
-      return await Calculator.calculate(
+      const options = {
+        includeClauseResults: false,
+        trustMetaProfile: true,
+        buildStatementLevelHTML: true,
+        measurementPeriodStart,
+        measurementPeriodEnd,
+        calculateSDEs: sdeIncluded === true,
+        calculateRAVs: ravIncluded === true,
+      };
+      const output = await Calculator.calculate(
         measureBundle,
         patientBundles,
-        {
-          includeClauseResults: false,
-          trustMetaProfile: true,
-          buildStatementLevelHTML: true,
-          measurementPeriodStart: measurementPeriodStart,
-          measurementPeriodEnd: measurementPeriodEnd,
-          calculateSDEs: sdeIncluded === true,
-          calculateRAVs: ravIncluded === true,
-        },
+        options,
         valueSets
       );
+      if (options.calculateSDEs || options.calculateRAVs) {
+        const reportData = (data: SDEResult) => ({
+          ...data,
+          rawResult:
+            data.rawResult == null ? data.rawResult : Object(data.rawResult),
+        });
+        const reportResults = output.results.map((result) => ({
+          ...result,
+          supplementalData: result.supplementalData?.map(reportData),
+          riskAdjustment: result.riskAdjustment?.map(reportData),
+        }));
+        const reports = MeasureReportBuilder.buildMeasureReports(
+          measureBundle,
+          reportResults,
+          options
+        );
+        output.results.forEach((result, index) => {
+          result.measureReport = reports[index];
+          this.addMeasureReportLinkIds(measureBundle, result.measureReport, [
+            ...(result.supplementalData || []),
+            ...(result.riskAdjustment || []),
+          ]);
+        });
+      }
+      return output;
     } catch (err) {
       console.error("An error occurred in FQM-Execution", err);
       throw err;
     }
+  }
+
+  private addMeasureReportLinkIds(
+    measureBundle: Bundle,
+    report?: MeasureReport,
+    dataResults: SDEResult[] = []
+  ) {
+    if (!report) {
+      return;
+    }
+    const measure = measureBundle.entry
+      ?.map((entry) => entry.resource)
+      .find(
+        (resource): resource is FhirMeasure =>
+          resource?.resourceType === "Measure" &&
+          resource.url === report.measure?.split("|")[0]
+      );
+    if (!measure) {
+      return;
+    }
+    const copyLinkId = (
+      source: Element | undefined,
+      target: Element,
+      path: string
+    ) => {
+      const linkId = source?.extension?.find(
+        (extension) =>
+          extension.url ===
+          `http://hl7.org/fhir/5.0/StructureDefinition/extension-Measure.${path}.linkId`
+      )?.valueString;
+      if (linkId) {
+        const url = `http://hl7.org/fhir/5.0/StructureDefinition/extension-MeasureReport.${path}.linkId`;
+        (target.extension ??= []).push({ url, valueString: linkId });
+      }
+    };
+
+    report.group?.forEach((group) => {
+      const measureGroup = measure.group?.find(
+        (source) => source.id === group.id
+      );
+      if (!measureGroup) {
+        return;
+      }
+      copyLinkId(measureGroup, group, "group");
+      const populationsByCode = _.groupBy(
+        measureGroup.population,
+        "code.coding[0].code"
+      );
+      group.population?.forEach((population) => {
+        const code = population.code?.coding?.[0]?.code;
+        if (code) {
+          copyLinkId(
+            populationsByCode[code]?.shift(),
+            population,
+            "group.population"
+          );
+        }
+      });
+      group.stratifier?.forEach((stratifier) => {
+        copyLinkId(
+          measureGroup.stratifier?.find(
+            (source) => source.id === stratifier.id
+          ),
+          stratifier,
+          "group.stratifier"
+        );
+      });
+    });
+    const includedData = dataResults.filter((data) => data.rawResult != null);
+    if (!includedData.length) {
+      return;
+    }
+    report.contained?.slice(-includedData.length).forEach((resource, index) => {
+      if (resource.resourceType !== "Observation") {
+        return;
+      }
+      const reference = resource.extension
+        ?.find(
+          (extension) =>
+            extension.url ===
+            "http://hl7.org/fhir/StructureDefinition/cqf-measureInfo"
+        )
+        ?.extension?.find((extension) => extension.url === "populationId");
+      if (!reference?.valueString) {
+        return;
+      }
+      const data = includedData[index];
+      if (typeof data.rawResult === "boolean") {
+        resource.valueBoolean = data.rawResult;
+      } else if (typeof data.rawResult === "number") {
+        resource.valueQuantity = { value: data.rawResult };
+      } else if (typeof data.rawResult === "string") {
+        resource.valueString = data.rawResult;
+      }
+      const linkId = measure.supplementalData
+        ?.find(
+          (source) =>
+            source.id === data.id &&
+            source.usage?.some((usage) =>
+              usage.coding?.some((coding) => coding.code === data.usage)
+            )
+        )
+        ?.extension?.find(
+          (extension) =>
+            extension.url ===
+            "http://hl7.org/fhir/5.0/StructureDefinition/extension-Measure.supplementalData.linkId"
+        )?.valueString;
+      if (linkId) {
+        reference.valueString = linkId;
+      }
+    });
   }
 
   processRawResults(
