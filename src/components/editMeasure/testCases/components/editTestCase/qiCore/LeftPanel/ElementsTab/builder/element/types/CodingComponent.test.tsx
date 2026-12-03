@@ -10,6 +10,7 @@ import {
   ApiContextProvider,
   ServiceConfig,
 } from "../../../../../../../../../../../api/ServiceContext";
+import { VALUE_SET_EXPANSION_ERROR_MESSAGES } from "./TypeUtil";
 
 const mockGetValueSetExpansion = jest.fn();
 jest.mock("@madie/madie-util", () => ({
@@ -1018,9 +1019,7 @@ describe("CodingComponent Tests", () => {
 
     expect(
       await screen.findByTestId("value-set-selector-test-label-helper-text")
-    ).toHaveTextContent(
-      "Failed to get the ValueSet expansion. Please try again, or reach out to the Help Desk."
-    );
+    ).toHaveTextContent(VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE);
   });
 
   it("test CodingComponent includePrev set to false", async () => {

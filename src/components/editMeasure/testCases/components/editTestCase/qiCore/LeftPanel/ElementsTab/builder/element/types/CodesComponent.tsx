@@ -12,7 +12,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import {
   getMultipleCardinalityLabel,
   getExpansionErrorMessage,
-  ERROR_MESSAGES,
+  VALUE_SET_EXPANSION_ERROR_MESSAGES,
 } from "./TypeUtil";
 import { useTerminologyServiceApi } from "@madie/madie-util";
 import { getValueSetUrlAndVersion } from "../../../../../../../../api/fhirDefinitionServiceUtilities";
@@ -91,7 +91,7 @@ const CodesComponent = ({
       getAndSetCodeValueFromResource();
       const bindingValueSet = structureDefinition.binding?.valueSet;
       if (_.isEmpty(bindingValueSet)) {
-        setExpansionErrorMessage(ERROR_MESSAGES.NO_BINDING);
+        setExpansionErrorMessage(VALUE_SET_EXPANSION_ERROR_MESSAGES.NO_BINDING);
         setCodes([]);
       } else {
         const valueSetMeta = getValueSetUrlAndVersion(bindingValueSet);
@@ -115,7 +115,9 @@ const CodesComponent = ({
           })
           .catch((error) => {
             setCodes([]);
-            setExpansionErrorMessage(ERROR_MESSAGES.GENERIC_EXPANSION_FAILURE);
+            setExpansionErrorMessage(
+              VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE
+            );
             console.error(
               `An error occurred while fetching valueSet expansion for valueSet [${valueSetMeta.url}]`,
               error

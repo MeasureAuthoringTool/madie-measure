@@ -13,7 +13,10 @@ import { getValueSetUrlAndVersion } from "../../../../../../../../api/fhirDefini
 import AddElementButton from "../../../../../../../common/UIOnlyModelAgnostic/AddElementButton";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { useTerminologyServiceApi } from "@madie/madie-util";
-import { getExpansionErrorMessage, ERROR_MESSAGES } from "./TypeUtil";
+import {
+  getExpansionErrorMessage,
+  VALUE_SET_EXPANSION_ERROR_MESSAGES,
+} from "./TypeUtil";
 
 const placeHolder = (label: string) => (
   <span style={{ color: "#717171" }}>{label}</span>
@@ -132,7 +135,9 @@ const CodingComponent = ({
           })
           .catch((error) => {
             setExpansionStatus(ExpansionStatusType.EXPANSION_FAILED);
-            setExpansionErrorMessage(ERROR_MESSAGES.GENERIC_EXPANSION_FAILURE);
+            setExpansionErrorMessage(
+              VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_EXPANSION_FAILURE
+            );
             console.error(
               `An error occurred while fetching binding valueSet: [${valueSetMeta.url}]`,
               error

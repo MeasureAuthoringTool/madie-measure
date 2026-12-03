@@ -9,6 +9,7 @@ import {
 import { ElementDefinition } from "fhir/r4";
 import { Model } from "@madie/madie-models";
 import { ExecutionContextProvider } from "../../../../../../../routes/qiCore/ExecutionContext";
+import { VALUE_SET_EXPANSION_ERROR_MESSAGES } from "./TypeUtil";
 
 const mockGetValueSetExpansion = jest.fn();
 jest.mock("@madie/madie-util", () => ({
@@ -359,9 +360,7 @@ describe("Codes Component", () => {
 
     expect(
       await screen.findByTestId("code-selector-Gender-helper-text")
-    ).toHaveTextContent(
-      "Failed to get the ValueSet expansion. Please try again, or reach out to the Help Desk."
-    );
+    ).toHaveTextContent(VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE);
   });
 
   it("Should flatten nested contains entries into the options list", async () => {

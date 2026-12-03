@@ -1,9 +1,8 @@
-import React from "react";
 import { ValueSetExpansionErrorCodes } from "@madie/madie-util";
 import {
   getExpansionErrorMessage,
   getMultipleCardinalityLabel,
-  ERROR_MESSAGES,
+  VALUE_SET_EXPANSION_ERROR_MESSAGES,
 } from "./TypeUtil";
 
 describe("getExpansionErrorMessage", () => {
@@ -20,7 +19,7 @@ describe("getExpansionErrorMessage", () => {
       getExpansionErrorMessage({
         errorCode: ValueSetExpansionErrorCodes.NOT_FOUND,
       } as any)
-    ).toEqual(ERROR_MESSAGES.NOT_FOUND);
+    ).toEqual(VALUE_SET_EXPANSION_ERROR_MESSAGES.NOT_FOUND);
   });
 
   it("should return TOO_COSTLY message for TOO_COSTLY error code", () => {
@@ -28,7 +27,7 @@ describe("getExpansionErrorMessage", () => {
       getExpansionErrorMessage({
         errorCode: ValueSetExpansionErrorCodes.TOO_COSTLY,
       } as any)
-    ).toEqual(ERROR_MESSAGES.TOO_COSTLY);
+    ).toEqual(VALUE_SET_EXPANSION_ERROR_MESSAGES.TOO_COSTLY);
   });
 
   it("should return generic failure message for any other error code", () => {
@@ -36,7 +35,7 @@ describe("getExpansionErrorMessage", () => {
       getExpansionErrorMessage({
         errorCode: ValueSetExpansionErrorCodes.BUSINESS_RULE,
       } as any)
-    ).toEqual(ERROR_MESSAGES.GENERIC_EXPANSION_FAILURE);
+    ).toEqual(VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE);
   });
 });
 
