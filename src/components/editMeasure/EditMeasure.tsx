@@ -37,6 +37,7 @@ import {
   useOwnerName,
   ReviewCommentLink,
   countComments,
+  countUnreadComments,
   MadieAlert,
   MinimizedAlertsProvider,
   MinimizedAlertsControl,
@@ -219,6 +220,9 @@ function EditMeasureContent() {
     updateReply,
     deleteReply,
     reloadReview,
+    markCommentsRead,
+    hasUnreadReviewNote,
+    markReviewNoteRead,
   } = useReviewComments("measure", measure?.id, showErrorToast);
 
   const [downloadState, setDownloadState] = useState(null);
@@ -767,6 +771,7 @@ function EditMeasureContent() {
   // At this time it appears only possible to have a single error at a time because of the way state is updated.
   const [errorMessage, setErrorMessage] = useState<string>("");
   const isQDM = measure?.model?.includes("QDM");
+  console.log('featureflags', featureFlags)
   const showReviewCommentLink = shouldShowReviewCommentLink({
     commentingEnabled: Boolean(featureFlags?.Commenting),
     currentUser: userName,
@@ -810,6 +815,11 @@ function EditMeasureContent() {
                   <ReviewCommentLink
                     onClick={() => setCommentsPanelOpen(true)}
                     commentCount={countComments(reviewComments, hasReviewNote)}
+                    unreadCount={countUnreadComments(
+                      reviewComments,
+                      userName,
+                      hasUnreadReviewNote
+                    )}
                   />
                 )}
                 <MinimizedAlertsControl />
@@ -1043,6 +1053,9 @@ function EditMeasureContent() {
             onDeleteComment={deleteComment}
             onAddReply={addReply}
             onOpen={reloadReview}
+            onMarkCommentsRead={markCommentsRead}
+            reviewNoteUnread={hasUnreadReviewNote}
+            onMarkReviewNoteRead={markReviewNoteRead}
             onUpdateReply={updateReply}
             onDeleteReply={deleteReply}
             activeSection={commentLocation}
