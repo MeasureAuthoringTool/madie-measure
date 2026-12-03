@@ -178,6 +178,7 @@ const CodesComponent = ({
             onChange={(e) => {
               onChange(e.target.value);
               setCodeValue(e.target.value);
+              setExpansionErrorMessage(null);
             }}
             error={!!expansionErrorMessage}
             helperText={expansionErrorMessage}

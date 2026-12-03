@@ -136,7 +136,7 @@ const CodingComponent = ({
           .catch((error) => {
             setExpansionStatus(ExpansionStatusType.EXPANSION_FAILED);
             setExpansionErrorMessage(
-              VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_EXPANSION_FAILURE
+              VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE
             );
             console.error(
               `An error occurred while fetching binding valueSet: [${valueSetMeta.url}]`,
@@ -151,6 +151,7 @@ const CodingComponent = ({
   const handleValueSetChange = (value: string) => {
     // clear code system and code
     setSelectedConcept(undefined);
+    setExpansionErrorMessage(null);
     // Write a marker to Formik so Yup validation catches the incomplete state
     onChange({ system: "", code: "", display: "" });
     if (value === "Custom Code") {
