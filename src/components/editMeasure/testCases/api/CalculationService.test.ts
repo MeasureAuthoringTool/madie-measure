@@ -141,6 +141,16 @@ describe("CalculationService Tests", () => {
         const group = measure.group[0];
         group.id = "Group_1";
         group.extension = [extension("Measure", "group", "ABC")];
+        group.stratifier = [
+          {
+            id: "Stratification_1",
+            code: { text: "Initial Population" },
+            criteria: { language: "text/cql-identifier", expression: "ipp" },
+            extension: [
+              extension("Measure", "group.stratifier", "stratifier-link"),
+            ],
+          },
+        ];
         group.population.forEach((population, index) => {
           population.extension = [
             extension("Measure", "group.population", `link-${index}`),
@@ -172,6 +182,18 @@ describe("CalculationService Tests", () => {
         expect(report.group[0]).toMatchObject({
           id: "Group_1",
           extension: [extension("MeasureReport", "group", "ABC")],
+          stratifier: [
+            {
+              id: "Stratification_1",
+              extension: [
+                extension(
+                  "MeasureReport",
+                  "group.stratifier",
+                  "stratifier-link"
+                ),
+              ],
+            },
+          ],
           population: [0, 1, 2].map((index) => ({
             count: 1,
             extension: [
