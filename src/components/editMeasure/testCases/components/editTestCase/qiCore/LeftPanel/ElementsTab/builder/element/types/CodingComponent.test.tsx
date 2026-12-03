@@ -6,14 +6,18 @@ import { Model } from "@madie/madie-models";
 import userEvent from "@testing-library/user-event";
 import { Formik, useFormikContext } from "formik";
 import { ExecutionContextProvider } from "../../../../../../../routes/qiCore/ExecutionContext";
-import axios from "../../../../../../../../../../../api/axios-instance";
 import {
   ApiContextProvider,
   ServiceConfig,
 } from "../../../../../../../../../../../api/ServiceContext";
+import { VALUE_SET_EXPANSION_ERROR_MESSAGES } from "./TypeUtil";
 
-jest.mock("../../../../../../../../../../../api/axios-instance");
-const mockedAxios = axios as jest.Mocked<typeof axios>;
+const mockGetValueSetExpansion = jest.fn();
+jest.mock("@madie/madie-util", () => ({
+  useTerminologyServiceApi: () => ({
+    getValueSetExpansionByUrlAndVersion: mockGetValueSetExpansion,
+  }),
+}));
 
 const mockOnChange = jest.fn();
 
@@ -128,8 +132,8 @@ describe("CodingComponent Tests", () => {
     );
 
   it("renders placeholder when no value set is selected", () => {
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
     render(
       <ApiContextProvider value={mockConfig}>
@@ -165,7 +169,7 @@ describe("CodingComponent Tests", () => {
     mockStructureDefinition.binding.strength = "example";
 
     // Mock a pending promise to simulate loading state
-    mockedAxios.get.mockReturnValue(new Promise(() => {}));
+    mockGetValueSetExpansion.mockReturnValue(new Promise(() => {}));
 
     render(
       <ApiContextProvider value={mockConfig}>
@@ -213,8 +217,8 @@ describe("CodingComponent Tests", () => {
       expansion: { contains: [] },
     } as ValueSet;
 
-    mockedAxios.get.mockResolvedValue({
-      data: emptyValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(emptyValueSet),
     });
 
     render(
@@ -249,8 +253,8 @@ describe("CodingComponent Tests", () => {
   });
 
   it("applies selected code from value set for any type of binding", async () => {
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
 
     render(
@@ -331,8 +335,8 @@ describe("CodingComponent Tests", () => {
 
   it("applies custom code if user select it for non-required binding", async () => {
     mockStructureDefinition.binding.strength = "extensible";
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
     render(
       <ApiContextProvider value={mockConfig}>
@@ -398,8 +402,8 @@ describe("CodingComponent Tests", () => {
 
   it("handles undefined value set titles while sorting menu options", async () => {
     mockStructureDefinition.binding.strength = "extensible";
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
 
     const valueSetWithUndefinedTitle = {
@@ -466,8 +470,8 @@ describe("CodingComponent Tests", () => {
 
   it("displays a saved custom code as read only on load", async () => {
     mockStructureDefinition.binding.strength = "extensible";
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
     const savedCustomCode = {
       system: "http://example.com/custom-system",
@@ -508,8 +512,8 @@ describe("CodingComponent Tests", () => {
       title: "Direct Reference Code",
     } as ValueSet;
     const savedCoding = directReferenceCode.expansion.contains[0];
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
 
     renderExtensibleCoding(savedCoding, [directReferenceCode]);
@@ -540,8 +544,8 @@ describe("CodingComponent Tests", () => {
         },
       ],
     };
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
 
     renderExtensibleCoding(savedCoding);
@@ -558,8 +562,8 @@ describe("CodingComponent Tests", () => {
 
   it("restores the original custom code after undoing a custom code selection", async () => {
     mockStructureDefinition.binding.strength = "extensible";
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
     const originalCustomCode = {
       system: "http://example.com/original-system",
@@ -610,8 +614,8 @@ describe("CodingComponent Tests", () => {
 
   it("restores the original custom code after undoing a value set selection", async () => {
     mockStructureDefinition.binding.strength = "extensible";
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
     const originalCustomCode = {
       system: "http://example.com/original-system",
@@ -684,8 +688,8 @@ describe("CodingComponent Tests", () => {
         },
       ],
     };
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
 
     render(
@@ -772,8 +776,8 @@ describe("CodingComponent Tests", () => {
     const coding = {
       ...mockBindingValueSet.expansion?.contains[0],
     };
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
 
     render(
@@ -835,8 +839,8 @@ describe("CodingComponent Tests", () => {
     const coding = {
       ...mockBindingValueSet.expansion?.contains[0],
     };
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
 
     render(
@@ -892,8 +896,8 @@ describe("CodingComponent Tests", () => {
       ...mockBindingValueSet.expansion?.contains[0],
       display: undefined,
     };
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
 
     render(
@@ -943,7 +947,7 @@ describe("CodingComponent Tests", () => {
 
   it("displays expansion failed message when value set fails to expand", async () => {
     mockStructureDefinition.binding.strength = "example";
-    mockedAxios.get.mockRejectedValue(new Error("Expansion failed"));
+    mockGetValueSetExpansion.mockRejectedValue(new Error("Expansion failed"));
 
     render(
       <ApiContextProvider value={mockConfig}>
@@ -985,6 +989,39 @@ describe("CodingComponent Tests", () => {
     });
   });
 
+  it("displays an error message on the Select when value set expansion fails", async () => {
+    mockStructureDefinition.binding.strength = "example";
+    mockGetValueSetExpansion.mockRejectedValue(new Error("Expansion failed"));
+
+    render(
+      <ApiContextProvider value={mockConfig}>
+        <ExecutionContextProvider
+          value={{
+            measureState: [{ model: Model.QICORE } as any, jest.fn()],
+            bundleState: [null, jest.fn()],
+            valueSetsState: [[mockMeasureValueSet], jest.fn()],
+            executionContextReady: true,
+            executing: false,
+            setExecuting: jest.fn(),
+            contextFailure: false,
+          }}
+        >
+          <CodingComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={null}
+            onChange={mockOnChange}
+          />
+        </ExecutionContextProvider>
+      </ApiContextProvider>
+    );
+
+    expect(
+      await screen.findByTestId("value-set-selector-test-label-helper-text")
+    ).toHaveTextContent(VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE);
+  });
+
   it("test CodingComponent includePrev set to false", async () => {
     mockStructureDefinition = {
       binding: {
@@ -1011,8 +1048,8 @@ describe("CodingComponent Tests", () => {
       },
     };
 
-    mockedAxios.get.mockResolvedValue({
-      data: mockBindingValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
     });
 
     render(
@@ -1059,8 +1096,8 @@ describe("CodingComponent Tests", () => {
 
   it("should add extension to coding when selected value set is not DRC", async () => {
     const mockOnChange = jest.fn();
-    mockedAxios.get.mockResolvedValue({
-      data: mockMeasureValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(mockMeasureValueSet),
     });
 
     render(
@@ -1140,8 +1177,8 @@ describe("CodingComponent Tests", () => {
       url: "drc-test123",
     };
     const mockOnChange = jest.fn();
-    mockedAxios.get.mockResolvedValue({
-      data: drcValueSet,
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify(drcValueSet),
     });
 
     render(

@@ -68,6 +68,9 @@ jest.mock("@madie/madie-util", () => ({
   }),
   useTerminologyServiceApi: () => ({
     getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
+    getValueSetExpansionByUrlAndVersion: jest
+      .fn()
+      .mockResolvedValue({ valueSetExpansion: undefined }),
   }),
 }));
 

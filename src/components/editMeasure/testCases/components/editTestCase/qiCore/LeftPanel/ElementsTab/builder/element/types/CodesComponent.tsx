@@ -6,14 +6,17 @@ import Box from "@mui/system/Box";
 import { MenuItem, IconButton, Tooltip } from "@mui/material";
 import { Select } from "@madie/madie-design-system/dist/react";
 import * as _ from "lodash";
-import useFhirDefinitionsServiceApi from "../../../../../../../../api/useFhirDefinitionsService";
-import { getValueSetUrl } from "../../../../../../../../api/fhirDefinitionServiceUtilities";
-import { useTerminologyServiceApi } from "@madie/madie-util";
 import AddElementButton from "../../../../../../../common/UIOnlyModelAgnostic/AddElementButton";
 import "./CodesComponent.scss";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import { getMultipleCardinalityLabel } from "./TypeUtil";
-import useMeasureModel from "../../../../../../../routes/qiCore/useMeasureModel";
+import {
+  getMultipleCardinalityLabel,
+  getExpansionErrorMessage,
+  VALUE_SET_EXPANSION_ERROR_MESSAGES,
+} from "./TypeUtil";
+import { useTerminologyServiceApi } from "@madie/madie-util";
+import { getValueSetUrlAndVersion } from "../../../../../../../../api/fhirDefinitionServiceUtilities";
+
 const CodesComponent = ({
   canEdit,
   structureDefinition,
@@ -28,11 +31,11 @@ const CodesComponent = ({
   showDeleteButton = false,
   handleDeleteElement,
 }: TypeComponentProps) => {
-  const measureModel = useMeasureModel();
   const [codes, setCodes] = useState<any[]>([]);
-  const fhirDefinitionServiceApi = useRef(useFhirDefinitionsServiceApi());
   const terminologyService = useRef(useTerminologyServiceApi());
   const [codeValue, setCodeValue] = useState(value);
+  const [expansionErrorMessage, setExpansionErrorMessage] =
+    useState<string>(null);
 
   // Use hybrid test ID: prefer complete path from name when in array mode
   const formattedLabel = getMultipleCardinalityLabel(label);
@@ -77,35 +80,6 @@ const CodesComponent = ({
       }
     }
   };
-  const getCodes = (valueSetUrls: string[]) => {
-    terminologyService.current
-      .getValueSetsExpansionForUrls(valueSetUrls)
-      .then((valueSets) => {
-        if (!_.isEmpty(valueSets)) {
-          valueSets.forEach((valueSet) => {
-            if (valueSet?.expansion?.contains) {
-              const flattenedContains = flattenContains(
-                valueSet.expansion.contains
-              );
-              setCodes((prevCodes) => {
-                const combined = [...prevCodes, ...flattenedContains];
-                // Remove duplicates by 'code'
-                return combined.filter(
-                  (item, index, self) =>
-                    index === self.findIndex((c) => c.code === item.code)
-                );
-              });
-            }
-          });
-        }
-      })
-      .catch((error) => {
-        console.error(
-          `An error occurred while fetching valueSet expansion for valueSet urls [${valueSetUrls}]`,
-          error
-        );
-      });
-  };
 
   // Update local state whenever Formik value changes
   useEffect(() => {
@@ -115,41 +89,37 @@ const CodesComponent = ({
   useEffect(() => {
     if (structureDefinition) {
       getAndSetCodeValueFromResource();
-      const valueSetVal = structureDefinition.binding?.valueSet;
-      if (_.isEmpty(valueSetVal)) {
+      const bindingValueSet = structureDefinition.binding?.valueSet;
+      if (_.isEmpty(bindingValueSet)) {
+        setExpansionErrorMessage(VALUE_SET_EXPANSION_ERROR_MESSAGES.NO_BINDING);
         setCodes([]);
       } else {
-        const valueSetUrl = getValueSetUrl(valueSetVal);
-        // e.g. http://hl7.org/fhir/us/core/ValueSet/birthsex
-        // e.g. http://hl7.org/fhir/ValueSet/administrative-gender
-        fhirDefinitionServiceApi.current
-          .getValueSetDefinition(valueSetUrl, measureModel)
-          .then((valueSet) => {
-            /*
-              does NOT have valueSet?.expansion?.contains for birthsex
-              has compose.include 2 valueSets: http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1 (ONC Administrative Sex)
-              and http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1021.103 (Other or unknown or refused to answer)
-            */
-            if (valueSet?.expansion?.contains) {
-              setCodes(flattenContains(valueSet.expansion.contains));
-            } else if (valueSet?.compose?.include) {
-              /*
-                If the valueSet does not have an expansion, we can use the compose.include
-                URLs for birthsex from valueSet.compose.include:
-                http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1, http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1021.103
-              */
-              const valueSetUrls: string[] = valueSet.compose.include.flatMap(
-                (include) =>
-                  include.valueSet?.[0] ? [include.valueSet[0]] : []
+        const valueSetMeta = getValueSetUrlAndVersion(bindingValueSet);
+        setExpansionErrorMessage(null);
+        terminologyService.current
+          .getValueSetExpansionByUrlAndVersion(
+            valueSetMeta.url,
+            valueSetMeta.version
+          )
+          .then((valueSetExpansion) => {
+            if (valueSetExpansion?.valueSetExpansion) {
+              const valueSet = JSON.parse(valueSetExpansion?.valueSetExpansion);
+              setCodes(flattenContains(valueSet?.expansion?.contains ?? []));
+              setExpansionErrorMessage(null);
+            } else {
+              setCodes([]);
+              setExpansionErrorMessage(
+                getExpansionErrorMessage(valueSetExpansion)
               );
-              if (!_.isEmpty(valueSetUrls)) {
-                getCodes(valueSetUrls);
-              }
             }
           })
           .catch((error) => {
+            setCodes([]);
+            setExpansionErrorMessage(
+              VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE
+            );
             console.error(
-              `An error occurred while fetching valueSet expansion for valueSet [${valueSetUrl}]`,
+              `An error occurred while fetching valueSet expansion for valueSet [${valueSetMeta.url}]`,
               error
             );
           });
@@ -208,7 +178,10 @@ const CodesComponent = ({
             onChange={(e) => {
               onChange(e.target.value);
               setCodeValue(e.target.value);
+              setExpansionErrorMessage(null);
             }}
+            error={!!expansionErrorMessage}
+            helperText={expansionErrorMessage}
           />
         </div>
         {canEdit && (

@@ -261,6 +261,9 @@ const useTerminologyServiceApiMock =
   useTerminologyServiceApi as jest.Mock<TerminologyServiceApi>;
 const terminologyServiceApiMock = {
   getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
+  getValueSetExpansionByUrlAndVersion: jest
+    .fn()
+    .mockResolvedValue({ valueSetExpansion: undefined }),
 } as unknown as TerminologyServiceApi;
 useTerminologyServiceApiMock.mockImplementation(
   () => terminologyServiceApiMock
@@ -284,6 +287,18 @@ describe("TypeEditor Component", () => {
             .fn()
             .mockResolvedValue(mockValueSetDefinitionBirthSex),
         } as unknown as FhirDefinitionsServiceApi)
+    );
+    // Restore default terminology service mock as well, since
+    // jest.resetAllMocks() (called in some tests) also clears the jest.fn()
+    // implementations on the original terminologyServiceApiMock object.
+    useTerminologyServiceApiMock.mockImplementation(
+      () =>
+        ({
+          getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
+          getValueSetExpansionByUrlAndVersion: jest
+            .fn()
+            .mockResolvedValue({ valueSetExpansion: undefined }),
+        } as unknown as TerminologyServiceApi)
     );
   });
   test("Should render String component", () => {
@@ -2460,6 +2475,17 @@ describe("TypeEditor Component", () => {
           getValueSetsExpansionForUrls: jest
             .fn()
             .mockResolvedValue(valueSetExpansionBirthSex),
+          getValueSetExpansionByUrlAndVersion: jest.fn().mockResolvedValue({
+            valueSetExpansion: JSON.stringify({
+              resourceType: "ValueSet",
+              id: "birthsex-expansion",
+              expansion: {
+                contains: valueSetExpansionBirthSex.flatMap(
+                  (vs: any) => vs.expansion?.contains ?? []
+                ),
+              },
+            }),
+          }),
         } as unknown as TerminologyServiceApi)
     );
 
@@ -3590,33 +3616,36 @@ describe("TypeEditor Component", () => {
   });
 
   test("updates Formik when MoneyComponent value or currency changes", async () => {
-    useFhirDefinitionsServiceApiMock.mockImplementation(
+    useTerminologyServiceApiMock.mockImplementation(
       () =>
         ({
-          getValueSetDefinition: jest.fn().mockResolvedValue({
-            resourceType: "ValueSet",
-            url: "http://hl7.org/fhir/ValueSet/currencies",
-            expansion: {
-              contains: [
-                {
-                  system: "urn:iso:std:iso:4217",
-                  code: "CAD",
-                  display: "Canadian dollar",
-                },
-                {
-                  system: "urn:iso:std:iso:4217",
-                  code: "USD",
-                  display: "United States dollar",
-                },
-                {
-                  system: "urn:iso:std:iso:4217",
-                  code: "USN",
-                  display: "United States dollar (next day) (funds code)",
-                },
-              ],
-            },
+          getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
+          getValueSetExpansionByUrlAndVersion: jest.fn().mockResolvedValue({
+            valueSetExpansion: JSON.stringify({
+              resourceType: "ValueSet",
+              url: "http://hl7.org/fhir/ValueSet/currencies",
+              expansion: {
+                contains: [
+                  {
+                    system: "urn:iso:std:iso:4217",
+                    code: "CAD",
+                    display: "Canadian dollar",
+                  },
+                  {
+                    system: "urn:iso:std:iso:4217",
+                    code: "USD",
+                    display: "United States dollar",
+                  },
+                  {
+                    system: "urn:iso:std:iso:4217",
+                    code: "USN",
+                    display: "United States dollar (next day) (funds code)",
+                  },
+                ],
+              },
+            }),
           }),
-        } as unknown as FhirDefinitionsServiceApi)
+        } as unknown as TerminologyServiceApi)
     );
 
     const claimResource = {
