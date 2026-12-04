@@ -945,7 +945,7 @@ describe("CodingComponent Tests", () => {
     expect(code).toHaveAttribute("readonly");
   });
 
-  it("displays expansion failed message when value set fails to expand", async () => {
+  it("does not show expansion failed option for non-required binding and still shows available value sets", async () => {
     mockStructureDefinition.binding.strength = "example";
     mockGetValueSetExpansion.mockRejectedValue(new Error("Expansion failed"));
 
@@ -983,8 +983,52 @@ describe("CodingComponent Tests", () => {
 
     await waitFor(() => {
       const options = screen.getAllByRole("option");
-      // Should show "Valueset failed to expand" and measure value sets
       expect(options.length).toBeGreaterThan(0);
+      expect(
+        screen.queryByText("Valueset failed to expand")
+      ).not.toBeInTheDocument();
+      expect(screen.getByText("Custom Code")).toBeInTheDocument();
+      expect(screen.getByText(mockMeasureValueSet.title)).toBeInTheDocument();
+    });
+  });
+
+  it("shows expansion failed option for required binding when value set expansion fails", async () => {
+    mockStructureDefinition.binding.strength = "required";
+    mockGetValueSetExpansion.mockRejectedValue(new Error("Expansion failed"));
+
+    render(
+      <ApiContextProvider value={mockConfig}>
+        <ExecutionContextProvider
+          value={{
+            measureState: [{ model: Model.QICORE } as any, jest.fn()],
+            bundleState: [null, jest.fn()],
+            valueSetsState: [[mockMeasureValueSet], jest.fn()],
+            executionContextReady: true,
+            executing: false,
+            setExecuting: jest.fn(),
+            contextFailure: false,
+          }}
+        >
+          <CodingComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={null}
+            onChange={mockOnChange}
+          />
+        </ExecutionContextProvider>
+      </ApiContextProvider>
+    );
+
+    const valueSetSelect = screen.getByRole("combobox", {
+      name: "Value Set / Direct Reference Code",
+    });
+
+    await waitFor(() => {
+      userEvent.click(valueSetSelect);
+    });
+
+    await waitFor(() => {
       expect(screen.getByText("Valueset failed to expand")).toBeInTheDocument();
     });
   });
