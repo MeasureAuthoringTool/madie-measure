@@ -2,6 +2,7 @@ import {
   COMMENT_MAIN_SECTIONS,
   getCommentSectionLocation,
   getCommentSections,
+  getCommentSectionRoute,
 } from "./CommentUtils";
 
 const nameFor = (pathname: string, measure?: any) =>
@@ -12,6 +13,62 @@ const measure = {
   groups: [{ id: "group-one" }, { id: "group-two" }],
   testCases: [{ id: "case-one", title: "Example case", groupId: "group-two" }],
 };
+
+describe("getCommentSectionRoute", () => {
+  it.each([
+    measure,
+    { ...measure, model: "QDM v5.6" },
+    { ...measure, measureMetaData: { composite: true } },
+    { ...measure, groups: [] },
+  ])("round-trips every available screen for $model", (forMeasure) => {
+    getCommentSections(forMeasure).forEach((section) => {
+      section.subSections.forEach((entry) => {
+        const location = {
+          activeMainSection: section.name,
+          activeSubSection: typeof entry === "string" ? entry : entry.name,
+          ...(typeof entry === "string"
+            ? {}
+            : { activeSubSectionId: entry.id }),
+        };
+        const route = getCommentSectionRoute(location, forMeasure);
+        expect(route).toBeDefined();
+        expect(
+          getCommentSectionLocation(`/measures/id/edit/${route}`, forMeasure)
+        ).toEqual(location);
+      });
+    });
+  });
+
+  it("uses a test case's stable ID even after its title changes", () => {
+    expect(
+      getCommentSectionRoute(
+        {
+          activeMainSection: "Test Cases",
+          activeSubSection: "Old title",
+          activeSubSectionId: "case-one",
+        },
+        measure
+      )
+    ).toBe("test-cases/case-one");
+  });
+
+  it.each([
+    { activeMainSection: "General", activeSubSection: "Review" },
+    { activeMainSection: "Details", activeSubSection: "Not a screen" },
+    {
+      activeMainSection: "Population Criteria",
+      activeSubSection: "Criteria 3",
+    },
+    { activeMainSection: "Population Criteria", activeSubSection: "Reporting" },
+    {
+      activeMainSection: "Test Cases",
+      activeSubSection: "Deleted case",
+      activeSubSectionId: "deleted",
+    },
+  ])("does not invent a destination for $activeSubSection", (location) => {
+    expect(getCommentSectionRoute(location, measure)).toBeUndefined();
+  });
+});
 
 describe("sub-section names", () => {
   it.each([
