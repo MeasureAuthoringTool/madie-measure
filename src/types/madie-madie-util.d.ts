@@ -510,10 +510,16 @@ declare module "@madie/madie-util" {
     style?: React.CSSProperties;
     dataTestId?: string;
     commentCount?: number;
+    unreadCount?: number;
   }): React.ReactElement;
   export function countComments(
     comments?: Comment[],
     hasReviewNote?: boolean
+  ): number;
+  export function countUnreadComments(
+    comments?: Comment[],
+    currentUserId?: string,
+    hasUnreadReviewNote?: boolean
   ): number;
   export const REVIEW_ACTIVE_STATUSES: ReadonlySet<ReviewStatus>;
 
@@ -537,6 +543,9 @@ declare module "@madie/madie-util" {
     updateReply: (parent: Comment, reply: Comment) => Promise<boolean>;
     deleteReply: (parent: Comment, reply: Comment) => Promise<boolean>;
     reloadReview: () => Promise<void>;
+    markCommentsRead: (comments: Comment[]) => Promise<boolean>;
+    hasUnreadReviewNote: boolean;
+    markReviewNoteRead: () => Promise<boolean>;
   }
   export function useReviewComments(
     entityType: "measure" | "library",
@@ -557,10 +566,14 @@ declare module "@madie/madie-util" {
     entityType: "measure" | "library";
     sections: CommentSection[];
     activeSection: CommentSectionLocation;
+    onNavigateToSection?: (location: CommentSectionLocation) => void;
     comments?: Comment[];
     currentUserName?: string;
     currentUserId?: string;
     onAddComment?: (comment: Comment) => void;
+    onMarkCommentsRead?: (comments: Comment[]) => Promise<boolean>;
+    reviewNoteUnread?: boolean;
+    onMarkReviewNoteRead?: () => Promise<boolean>;
     onUpdateComment?: (comment: Comment) => void | Promise<boolean | void>;
     onDeleteComment?: (comment: Comment) => void | Promise<boolean | void>;
     onAddReply?: (
