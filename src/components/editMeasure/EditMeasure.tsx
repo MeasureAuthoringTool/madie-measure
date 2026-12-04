@@ -69,6 +69,7 @@ import StatusHandler, { INITIAL_STATUS_HANDLER } from "./editor/StatusHandler";
 import {
   getCommentSectionLocation,
   getCommentSections,
+  getCommentSectionRoute,
 } from "./comments/CommentUtils";
 
 const OBJECT_ID_REGEX = /\/[a-f0-9]{24}/g;
@@ -1058,6 +1059,19 @@ function EditMeasureContent() {
             onUpdateReply={updateReply}
             onDeleteReply={deleteReply}
             activeSection={commentLocation}
+            onNavigateToSection={(target) => {
+              const route = getCommentSectionRoute(target, measure);
+              if (!route) {
+                showErrorToast(
+                  "The screen associated with this comment is no longer available."
+                );
+                return;
+              }
+              const destination = `/measures/${measureId}/edit/${route}`;
+              if (location.pathname.replace(/\/+$/, "") !== destination) {
+                navigate(destination);
+              }
+            }}
             markedForReviewBy={measureReview?.markedForReviewBy}
             markedForReviewAt={measureReview?.markedForReviewAt}
           />
