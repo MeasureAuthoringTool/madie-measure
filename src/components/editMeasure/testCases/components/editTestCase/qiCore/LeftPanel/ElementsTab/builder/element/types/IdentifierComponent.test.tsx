@@ -3,47 +3,37 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { FormikProvider, FormikContextType } from "formik";
 import { ExecutionContextProvider } from "../../../../../../../routes/qiCore/ExecutionContext";
 import IdentifierComponent from "./IdentifierComponent";
-import useFhirDefinitionsServiceApi, {
-  FhirDefinitionsServiceApi,
-} from "../../../../../../../../api/useFhirDefinitionsService";
-import useTerminologyServiceApi, {
-  TerminologyServiceApi,
-} from "../../../../../../../../api/useTerminologyServiceApi";
+import {
+  useTerminologyServiceApi,
+  type TerminologyServiceApi,
+} from "@madie/madie-util";
 import userEvent from "@testing-library/user-event";
 
-jest.mock("../../../../../../../../api/useFhirDefinitionsService");
-jest.mock("../../../../../../../../api/useTerminologyServiceApi");
-
-const useFhirDefinitionsServiceApiMock =
-  useFhirDefinitionsServiceApi as jest.Mock<FhirDefinitionsServiceApi>;
-useFhirDefinitionsServiceApiMock.mockImplementation(
-  () =>
-    ({
-      getValueSetDefinition: jest.fn().mockResolvedValue({
-        resourceType: "ValueSet",
-        id: "identifier-type",
-        expansion: {
-          contains: [
-            {
-              code: "MR",
-              display: "Medical Record Number",
-              system: "http://terminology.hl7.org/CodeSystem/v2-0203",
-            },
-            {
-              code: "SS",
-              display: "Social Security Number",
-              system: "http://terminology.hl7.org/CodeSystem/v2-0203",
-            },
-          ],
-        },
-      }),
-    } as unknown as FhirDefinitionsServiceApi)
-);
+const mockValueSet = {
+  resourceType: "ValueSet",
+  id: "identifier-type",
+  expansion: {
+    contains: [
+      {
+        code: "MR",
+        display: "Medical Record Number",
+        system: "http://terminology.hl7.org/CodeSystem/v2-0203",
+      },
+      {
+        code: "SS",
+        display: "Social Security Number",
+        system: "http://terminology.hl7.org/CodeSystem/v2-0203",
+      },
+    ],
+  },
+};
 
 const useTerminologyServiceApiMock =
   useTerminologyServiceApi as jest.Mock<TerminologyServiceApi>;
 useTerminologyServiceApiMock.mockImplementation(() => ({
-  getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
+  getValueSetExpansionByUrlAndVersion: jest.fn().mockResolvedValue({
+    valueSetExpansion: JSON.stringify(mockValueSet),
+  }),
 }));
 
 // Formik mocks
