@@ -88,12 +88,13 @@ declare module "@madie/madie-util" {
     pendingRoute: string;
   }
 
-  export type ValueSetExpansionErrorCodes =
-    | "TOO_COSTLY"
-    | "BUSINESS_RULE"
-    | "NOT_SUPPORTED"
-    | "CODE_INVALID"
-    | "NOT_FOUND";
+  export enum ValueSetExpansionErrorCodes {
+    TOO_COSTLY = "TOO_COSTLY",
+    BUSINESS_RULE = "BUSINESS_RULE",
+    NOT_SUPPORTED = "NOT_SUPPORTED",
+    CODE_INVALID = "CODE_INVALID",
+    NOT_FOUND = "NOT_FOUND",
+  }
 
   export interface ValueSetExpansionResult {
     url: string;
