@@ -581,6 +581,7 @@ declare module "@madie/madie-util" {
     entityType: "measure" | "library";
     sections: CommentSection[];
     activeSection: CommentSectionLocation;
+    onNavigateToSection?: (location: CommentSectionLocation) => void;
     comments?: Comment[];
     currentUserName?: string;
     currentUserId?: string;
