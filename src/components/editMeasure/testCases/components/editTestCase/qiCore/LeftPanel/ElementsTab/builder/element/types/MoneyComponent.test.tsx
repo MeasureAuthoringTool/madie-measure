@@ -4,53 +4,42 @@ import userEvent from "@testing-library/user-event";
 import { FormikContextType, Formik } from "formik";
 import { ExecutionContextProvider } from "../../../../../../../routes/qiCore/ExecutionContext";
 import MoneyComponent from "./MoneyComponent";
-import useFhirDefinitionsServiceApi, {
-  FhirDefinitionsServiceApi,
-} from "../../../../../../../../api/useFhirDefinitionsService";
-import useTerminologyServiceApi, {
-  TerminologyServiceApi,
-} from "../../../../../../../../api/useTerminologyServiceApi";
+import {
+  useTerminologyServiceApi,
+  type TerminologyServiceApi,
+} from "@madie/madie-util";
 
-jest.mock("../../../../../../../../api/useFhirDefinitionsService");
-jest.mock("../../../../../../../../api/useTerminologyServiceApi");
-
-const useFhirDefinitionsServiceApiMock =
-  useFhirDefinitionsServiceApi as jest.Mock<FhirDefinitionsServiceApi>;
-
-useFhirDefinitionsServiceApiMock.mockImplementation(
-  () =>
-    ({
-      getValueSetDefinition: jest.fn().mockResolvedValue({
-        resourceType: "ValueSet",
-        url: "http://hl7.org/fhir/ValueSet/currencies",
-        expansion: {
-          contains: [
-            {
-              system: "urn:iso:std:iso:4217",
-              code: "CAD",
-              display: "Canadian dollar",
-            },
-            {
-              system: "urn:iso:std:iso:4217",
-              code: "USD",
-              display: "United States dollar",
-            },
-            {
-              system: "urn:iso:std:iso:4217",
-              code: "USN",
-              display: "United States dollar (next day) (funds code)",
-            },
-          ],
-        },
-      }),
-    } as unknown as FhirDefinitionsServiceApi)
-);
+const mockCurrencyValueSet = {
+  resourceType: "ValueSet",
+  url: "http://hl7.org/fhir/ValueSet/currencies",
+  expansion: {
+    contains: [
+      {
+        system: "urn:iso:std:iso:4217",
+        code: "CAD",
+        display: "Canadian dollar",
+      },
+      {
+        system: "urn:iso:std:iso:4217",
+        code: "USD",
+        display: "United States dollar",
+      },
+      {
+        system: "urn:iso:std:iso:4217",
+        code: "USN",
+        display: "United States dollar (next day) (funds code)",
+      },
+    ],
+  },
+};
 
 const useTerminologyServiceApiMock =
   useTerminologyServiceApi as jest.Mock<TerminologyServiceApi>;
 
 useTerminologyServiceApiMock.mockImplementation(() => ({
-  getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
+  getValueSetExpansionByUrlAndVersion: jest.fn().mockResolvedValue({
+    valueSetExpansion: JSON.stringify(mockCurrencyValueSet),
+  }),
 }));
 
 const mockFormik: FormikContextType<any> = {

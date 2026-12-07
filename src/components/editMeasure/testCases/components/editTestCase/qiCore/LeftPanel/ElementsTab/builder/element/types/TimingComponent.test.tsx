@@ -12,14 +12,14 @@ import TimingComponent from "./TimingComponent";
 import useFhirDefinitionsServiceApi, {
   FhirDefinitionsServiceApi,
 } from "../../../../../../../../api/useFhirDefinitionsService";
-import useTerminologyServiceApi, {
-  TerminologyServiceApi,
-} from "../../../../../../../../api/useTerminologyServiceApi";
+import {
+  useTerminologyServiceApi,
+  type TerminologyServiceApi,
+} from "@madie/madie-util";
 import userEvent from "@testing-library/user-event";
 import { YEAR_FORMAT } from "./DateTimeComponent";
 
 jest.mock("../../../../../../../../api/useFhirDefinitionsService");
-jest.mock("../../../../../../../../api/useTerminologyServiceApi");
 
 const useFhirDefinitionsServiceApiMock =
   useFhirDefinitionsServiceApi as jest.Mock<FhirDefinitionsServiceApi>;
@@ -95,6 +95,80 @@ const useTerminologyServiceApiMock =
   useTerminologyServiceApi as jest.Mock<TerminologyServiceApi>;
 useTerminologyServiceApiMock.mockImplementation(() => ({
   getValueSetsExpansionForUrls: jest.fn().mockResolvedValue([]),
+  getValueSetExpansionByUrlAndVersion: jest
+    .fn()
+    .mockImplementation((url: string) => {
+      if (url === "http://hl7.org/fhir/ValueSet/units-of-time") {
+        return Promise.resolve({
+          valueSetExpansion: JSON.stringify({
+            resourceType: "ValueSet",
+            url,
+            expansion: {
+              contains: [
+                { code: "s", display: "second" },
+                { code: "min", display: "minute" },
+                { code: "h", display: "hour" },
+              ],
+            },
+          }),
+        });
+      }
+
+      if (url === "http://hl7.org/fhir/ValueSet/days-of-week") {
+        return Promise.resolve({
+          valueSetExpansion: JSON.stringify({
+            resourceType: "ValueSet",
+            url,
+            expansion: {
+              contains: [
+                { code: "mon", display: "Monday" },
+                { code: "tue", display: "Tuesday" },
+                { code: "wed", display: "Wednesday" },
+              ],
+            },
+          }),
+        });
+      }
+
+      if (url === "http://hl7.org/fhir/ValueSet/event-timing") {
+        return Promise.resolve({
+          valueSetExpansion: JSON.stringify({
+            resourceType: "ValueSet",
+            url,
+            expansion: {
+              contains: [
+                { code: "morning", display: "Morning" },
+                { code: "afternoon", display: "Afternoon" },
+                { code: "evening", display: "Evening" },
+              ],
+            },
+          }),
+        });
+      }
+
+      if (url === "http://hl7.org/fhir/ValueSet/timing-abbreviation") {
+        return Promise.resolve({
+          valueSetExpansion: JSON.stringify({
+            resourceType: "ValueSet",
+            url,
+            expansion: {
+              contains: [
+                { code: "QD", display: "Once a day" },
+                { code: "BID", display: "Twice a day" },
+                { code: "TID", display: "Three times a day" },
+              ],
+            },
+          }),
+        });
+      }
+      return Promise.resolve({
+        valueSetExpansion: JSON.stringify({
+          resourceType: "ValueSet",
+          url,
+          expansion: { contains: [] },
+        }),
+      });
+    }),
 }));
 
 // Formik mocks

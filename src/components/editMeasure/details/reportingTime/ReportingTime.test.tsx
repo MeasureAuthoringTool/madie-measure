@@ -5,12 +5,15 @@ import ReportingTime from "./ReportingTime";
 import { measureStore } from "@madie/madie-util";
 
 const mockUpdate = jest.fn();
-const mockGetValueSet = jest.fn();
-const mockExpand = jest.fn();
+const mockGetValueSetExpansion = jest.fn();
 const mockSetError = jest.fn();
 
 jest.mock("@madie/madie-util", () => ({
   useMeasureServiceApi: () => ({ updateMeasure: mockUpdate }),
+  useTerminologyServiceApi: () => ({
+    getValueSetsExpansionForUrls: (...args) => mockExpand(...args),
+    getValueSetExpansionByUrlAndVersion: mockGetValueSetExpansion,
+  }),
   measureStore: {
     state: {},
     subscribe: jest.fn(() => ({ unsubscribe: jest.fn() })),
@@ -21,9 +24,6 @@ jest.mock("@madie/madie-util", () => ({
 jest.mock("../../testCases/api/useFhirDefinitionsService", () => () => ({
   getValueSetDefinition: mockGetValueSet,
 }));
-jest.mock("../../testCases/api/useTerminologyServiceApi", () => () => ({
-  getValueSetsExpansionForUrls: mockExpand,
-}));
 
 describe("ReportingTime", () => {
   beforeEach(() => {
@@ -33,13 +33,15 @@ describe("ReportingTime", () => {
       model: "QI-Core v6.0.0",
       measureMetaData: { description: "Existing" },
     };
-    mockGetValueSet.mockResolvedValue({
-      expansion: {
-        contains: [
-          { code: "d", display: "day" },
-          { code: "wk", display: "week" },
-        ],
-      },
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify({
+        expansion: {
+          contains: [
+            { code: "d", display: "day" },
+            { code: "wk", display: "week" },
+          ],
+        },
+      }),
     });
     mockUpdate.mockImplementation(async (measure) => ({
       status: 200,
@@ -85,12 +87,12 @@ describe("ReportingTime", () => {
     expect(
       screen.queryByTestId("timeOfDay-helper-text")
     ).not.toBeInTheDocument();
-    await waitFor(() => expect(mockGetValueSet).toHaveBeenCalled());
+    await waitFor(() => expect(mockGetValueSetExpansion).toHaveBeenCalled());
   });
 
   it("shows required field errors above and associated with their inputs", async () => {
     renderForm();
-    await waitFor(() => expect(mockGetValueSet).toHaveBeenCalled());
+    await waitFor(() => expect(mockGetValueSetExpansion).toHaveBeenCalled());
     const frequency = screen.getByTestId("reporting-frequency");
     const period = screen.getByTestId("reporting-period");
     const unit = screen.getByRole("combobox", { name: /Period Unit/ });
@@ -121,9 +123,11 @@ describe("ReportingTime", () => {
 
   it("loads units and saves valid timing while rejecting invalid values", async () => {
     renderForm();
-    expect(await waitFor(() => mockGetValueSet)).toHaveBeenCalledWith(
-      "http://hl7.org/fhir/ValueSet/units-of-time",
-      "QI-Core v6.0.0"
+    await waitFor(() =>
+      expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+        "http://hl7.org/fhir/ValueSet/units-of-time",
+        "4.0.1"
+      )
     );
     const frequency = screen.getByTestId("reporting-frequency");
     const period = screen.getByTestId("reporting-period");
@@ -195,7 +199,7 @@ describe("ReportingTime", () => {
   });
 
   it("shows a loading failure and does not allow saving without units", async () => {
-    mockGetValueSet.mockResolvedValue(null);
+    mockGetValueSetExpansion.mockResolvedValue(null);
     renderForm();
     expect(await screen.findByText("No units available")).toBeInTheDocument();
     userEvent.type(screen.getByTestId("reporting-frequency"), "1");
@@ -203,18 +207,19 @@ describe("ReportingTime", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("does not expand or use compose concepts when the expansion is unavailable", async () => {
-    mockGetValueSet.mockResolvedValue({
-      expansion: { contains: [] },
-      compose: {
-        include: [
-          { concept: [{ code: "h", display: "hour" }], valueSet: ["url"] },
-        ],
-      },
+  it("does not use compose concepts when the expansion is unavailable", async () => {
+    mockGetValueSetExpansion.mockResolvedValue({
+      valueSetExpansion: JSON.stringify({
+        expansion: { contains: [] },
+        compose: {
+          include: [
+            { concept: [{ code: "h", display: "hour" }], valueSet: ["url"] },
+          ],
+        },
+      }),
     });
     renderForm();
     expect(await screen.findByText("No units available")).toBeInTheDocument();
-    expect(mockExpand).not.toHaveBeenCalled();
     fireEvent.mouseDown(screen.getByRole("combobox", { name: /Period Unit/ }));
     expect(
       screen.queryByRole("option", { name: "hour" })
