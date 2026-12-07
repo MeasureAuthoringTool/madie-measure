@@ -2,7 +2,7 @@
 . "$(dirname "$0")/_/husky.sh"
 
 # Format staged files
-npm exec pretty-quick --staged || exit 1
+npm exec pretty-quick -- --staged || exit 1
 
 # Run lint and check for errors (exit code 2 means errors present)
 npm run lint
