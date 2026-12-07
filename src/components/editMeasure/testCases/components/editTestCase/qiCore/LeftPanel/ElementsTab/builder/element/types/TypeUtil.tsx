@@ -1,3 +1,35 @@
+import * as _ from "lodash";
+import {
+  ValueSetExpansionErrorCodes,
+  ValueSetExpansionResult,
+} from "@madie/madie-util";
+
+export const VALUE_SET_EXPANSION_ERROR_MESSAGES = {
+  NO_BINDING: "No valueSet binding found.",
+  NOT_FOUND:
+    "ValueSet expansion not found. Please use custom code or JSON editor.",
+  TOO_COSTLY:
+    "ValueSet is too costly to expand. Please use Custom Code or JSON editor.",
+  GENERIC_FAILURE:
+    "Failed to load the ValueSet expansion. Please try again, or reach out to the Help Desk.",
+};
+
+export const getExpansionErrorMessage = (
+  expansionResult: ValueSetExpansionResult
+): string => {
+  if (_.isEmpty(expansionResult?.errorCode)) {
+    return "";
+  }
+  switch (expansionResult.errorCode) {
+    case ValueSetExpansionErrorCodes.NOT_FOUND:
+      return VALUE_SET_EXPANSION_ERROR_MESSAGES.NOT_FOUND;
+    case ValueSetExpansionErrorCodes.TOO_COSTLY:
+      return VALUE_SET_EXPANSION_ERROR_MESSAGES.TOO_COSTLY;
+    default:
+      return VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE;
+  }
+};
+
 export const getMultipleCardinalityLabel = (originalLabel: string): string => {
   let result = originalLabel;
   if (!originalLabel) {
