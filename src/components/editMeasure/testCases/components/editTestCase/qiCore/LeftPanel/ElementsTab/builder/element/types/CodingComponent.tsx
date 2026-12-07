@@ -256,7 +256,7 @@ const CodingComponent = ({
     }
     if (
       expansionStatus == ExpansionStatusType.EXPANSION_FAILED &&
-      allValueSets?.length > 0
+      isBindingRequired
     ) {
       return [
         <MenuItem value="" data-testid="value-set-option-loading">
