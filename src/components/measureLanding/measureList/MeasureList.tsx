@@ -9,7 +9,7 @@ import React, {
 } from "react";
 
 import "styled-components/macro";
-import { Measure, Model } from "@madie/madie-models";
+import { Measure, MeasureListDTO, Model } from "@madie/madie-models";
 import {
   useMeasureServiceApi,
   useUserServiceApi,
@@ -309,6 +309,8 @@ export default function MeasureList(props: {
   const [compareVersionsDialog, setCompareVersionsDialog] =
     useState<boolean>(false);
   const [changeVersionDialog, setChangeVersionDialog] = useState(false);
+  const [changeVersionSubmitting, setChangeVersionSubmitting] =
+    useState<boolean>(false);
   const [reviewDialog, setReviewDialog] = useState({
     open: false,
     measureId: "",
@@ -1180,6 +1182,53 @@ export default function MeasureList(props: {
     }
   };
 
+  const clearMeasureSelection = () => {
+    table.resetRowSelection();
+    setSelectedExpandedMeasuresIds([]);
+    setIsRowExpanded(false);
+    setExpandedSectionData([]);
+    setSelectedIdForExpansion(null);
+  };
+
+  const submitChangeVersion = async ({
+    measure,
+    inCorrectVersion,
+    draftVersion,
+  }: {
+    measure: MeasureListDTO;
+    inCorrectVersion: string;
+    draftVersion: string;
+  }) => {
+    if (changeVersionSubmitting) return;
+
+    setChangeVersionSubmitting(true);
+    try {
+      await measureServiceApi.changeMeasureVersion(
+        measure.id,
+        inCorrectVersion,
+        draftVersion
+      );
+    } catch (error: any) {
+      props.setToastType("danger");
+      props.setToastMessage(
+        error?.response?.data?.message ||
+          "An error occurred, please try again. If the error persists, please contact the help desk."
+      );
+      props.setToastOpen(true);
+      return;
+    } finally {
+      setChangeVersionSubmitting(false);
+    }
+
+    setChangeVersionDialog(false);
+    props.setToastType("success");
+    props.setToastMessage("Version # changed successfully");
+    props.setToastOpen(true);
+    clearMeasureSelection();
+    // refresh the list the user came from so the new version number shows
+    doUpdateList(true);
+  };
+
   const createVersion = (versionType: string) => {
     setLoading(true);
     return measureServiceApi
@@ -1537,6 +1586,8 @@ export default function MeasureList(props: {
         measures={selectedMeasures}
         open={changeVersionDialog}
         onClose={() => setChangeVersionDialog(false)}
+        onSubmit={submitChangeVersion}
+        isSubmitting={changeVersionSubmitting}
       />
       {userRoles?.isReviewer ? (
         <ManageReviewDialog
@@ -1547,11 +1598,7 @@ export default function MeasureList(props: {
           onClose={handleReviewDialogClose}
           onSuccess={() => {
             doUpdateList(true);
-            table.resetRowSelection();
-            setSelectedExpandedMeasuresIds([]);
-            setIsRowExpanded(false);
-            setExpandedSectionData([]);
-            setSelectedIdForExpansion(null);
+            clearMeasureSelection();
           }}
         />
       ) : (
