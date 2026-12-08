@@ -528,7 +528,7 @@ describe("Measure List component", () => {
         const dialog = await screen.findByTestId("change-version-dialog");
         expect(dialog).toHaveTextContent(selected.measureName);
         const calls = (ChangeVersionDialog as jest.Mock).mock.calls;
-        expect(calls[calls.length - 1][0].onSubmit).toBeUndefined();
+        expect(calls[calls.length - 1][0].onSubmit).toBeDefined();
         await userEvent.click(
           within(dialog).getByTestId("change-version-cancel-button")
         );
@@ -538,6 +538,88 @@ describe("Measure List component", () => {
         expect(mockCreateVersion).not.toHaveBeenCalled();
       }
     );
+
+    const openChangeVersionDialog = async (activeTab = 0) => {
+      const selected = measures.find(
+        (measure) => !measure.measureMetaData.draft
+      );
+      render(
+        <ServiceContext.Provider value={serviceConfig}>
+          <MeasureList
+            {...baseProps}
+            measureList={[selected]}
+            activeTab={activeTab}
+            retrieveMeasures={retrieveMeasuresMock}
+          />
+        </ServiceContext.Provider>
+      );
+
+      const checkboxes = await screen.findAllByRole("checkbox");
+      await userEvent.click(checkboxes[checkboxes.length - 1]);
+      const button = screen.getByTestId("change-version-action-btn");
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+      return {
+        selected,
+        dialog: await screen.findByTestId("change-version-dialog"),
+      };
+    };
+
+    it("changes the version, shows a success toast and refreshes the list", async () => {
+      const mockChangeMeasureVersion = jest.fn().mockResolvedValue({});
+      mockMeasureServiceApi.changeMeasureVersion = mockChangeMeasureVersion;
+
+      const { selected, dialog } = await openChangeVersionDialog(1);
+      retrieveMeasuresMock.mockClear();
+
+      await userEvent.click(
+        within(dialog).getByTestId("change-version-save-button")
+      );
+
+      await waitFor(() =>
+        expect(mockChangeMeasureVersion).toHaveBeenCalledWith(
+          selected.id,
+          selected.version,
+          "3.1.999"
+        )
+      );
+      expect(setToastTypeMock).toHaveBeenCalledWith("success");
+      expect(setToastMessageMock).toHaveBeenCalledWith(
+        "Version # changed successfully"
+      );
+      expect(setToastOpenMock).toHaveBeenCalledWith(true);
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId("change-version-dialog")
+        ).not.toBeInTheDocument()
+      );
+      // the measure list the user came from is re-fetched so the new version shows
+      await waitFor(() =>
+        expect(retrieveMeasuresMock).toHaveBeenCalledTimes(1)
+      );
+      expect(retrieveMeasuresMock.mock.calls[0][0]).toBe(1);
+      expect(retrieveMeasuresMock.mock.calls[0][6]).toBe(true);
+    });
+
+    it("shows an error toast when the version change fails", async () => {
+      mockMeasureServiceApi.changeMeasureVersion = jest.fn().mockRejectedValue({
+        response: { data: { message: "Version change failed" } },
+      });
+
+      const { dialog } = await openChangeVersionDialog();
+
+      await userEvent.click(
+        within(dialog).getByTestId("change-version-save-button")
+      );
+
+      await waitFor(() =>
+        expect(setToastMessageMock).toHaveBeenCalledWith(
+          "Version change failed"
+        )
+      );
+      expect(setToastTypeMock).toHaveBeenCalledWith("danger");
+      expect(screen.getByTestId("change-version-dialog")).toBeInTheDocument();
+    });
   });
 
   it("should display a list of measures", async () => {

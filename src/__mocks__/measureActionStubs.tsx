@@ -58,12 +58,33 @@ export const ChangeVersionAction = ({ measures, canEdit, onClick }: any) => (
     Change Version #
   </button>
 );
-export const ChangeVersionDialog = ({ measures, open, onClose }: any) =>
+export const ChangeVersionDialog = ({
+  measures,
+  open,
+  onClose,
+  onSubmit,
+  isSubmitting,
+}: any) =>
   open ? (
     <div data-testid="change-version-dialog">
       {measures[0]?.measureName}
       <button data-testid="change-version-cancel-button" onClick={onClose}>
         Cancel
+      </button>
+      <button
+        data-testid="change-version-save-button"
+        disabled={!onSubmit || isSubmitting}
+        onClick={() =>
+          onSubmit &&
+          onSubmit({
+            measure: measures[0],
+            inCorrectVersion: measures[0]?.version,
+            draftVersion: "3.1.999",
+            intendedFinalVersion: "3.3.000",
+          })
+        }
+      >
+        Save
       </button>
     </div>
   ) : null;
