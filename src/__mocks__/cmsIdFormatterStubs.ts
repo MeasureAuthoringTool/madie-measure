@@ -3,6 +3,8 @@
 // and spread into an inline util mock factory:
 //   import * as mockCmsIdStubs from "<path>/__mocks__/cmsIdFormatterStubs";
 //   jest.mock("@madie/madie-util", () => ({ ...mockCmsIdStubs, ... }));
+import { isFhirModel } from "@madie/madie-models";
+
 const CMS_ID_PAD_WIDTH = 4;
 const FHIR_SUFFIX = "FHIR";
 
@@ -25,7 +27,5 @@ export function formatCmsId(
   if (!padded) {
     return "";
   }
-  return model && model.startsWith("QI-Core")
-    ? `${padded}${FHIR_SUFFIX}`
-    : padded;
+  return isFhirModel(model) ? `${padded}${FHIR_SUFFIX}` : padded;
 }
