@@ -32,6 +32,7 @@ declare module "@madie/madie-util" {
     Comment,
     ManifestExpansion,
     Organization,
+    DraftValueSetOverride,
   } from "@madie/madie-models";
   import { AxiosResponse } from "axios";
   import { Bundle, ValueSet as FhirValueSet } from "fhir/r4";
@@ -194,10 +195,12 @@ declare module "@madie/madie-util" {
     url?: string;
     release?: string;
     version?: string;
+    includeDraft?: boolean;
   };
 
   export type FhirValueSetSearchParams = {
     url: string;
+    includeDraft?: boolean;
   };
 
   export class TerminologyServiceApi {
@@ -206,17 +209,20 @@ declare module "@madie/madie-util" {
     loginUMLS(apiKey: string): Promise<string>;
     getExpansion(
       valueSetParams: FhirValueSetSearchParams[],
-      manifestExpansion?: ManifestExpansion
+      manifestExpansion?: ManifestExpansion,
+      draftValueSetOverrides?: DraftValueSetOverride[]
     ): Promise<FhirValueSet[]>;
     getValueSetsExpansionForBundle(
       measureBundle: Bundle,
-      manifestExpansion?: ManifestExpansion
+      manifestExpansion?: ManifestExpansion,
+      draftValueSetOverrides?: DraftValueSetOverride[]
     ): Promise<FhirValueSet[]>;
     getValueSetsExpansionForUrls(urls: string[]): Promise<FhirValueSet[]>;
     getQdmValueSetsExpansion(
       cqmMeasure: CqmMeasure,
       manifestExpansion: ManifestExpansion,
-      signal: AbortSignal
+      signal: AbortSignal,
+      draftValueSetOverrides?: DraftValueSetOverride[]
     ): Promise<QdmValueSet[]>;
     getValueSetsOIDsFromCqmMeasure(
       cqmMeasure: CqmMeasure
@@ -272,6 +278,9 @@ declare module "@madie/madie-util" {
   export class MeasureServiceApi {
     constructor(baseUrl: string, getAccessToken: () => string);
     fetchMeasure(id: string): Promise<Measure>;
+    getDraftValueSetOverrides(
+      measureId: string
+    ): Promise<DraftValueSetOverride[]>;
     fetchMeasureBundle(measure: Measure, bundleType?: string): Promise<Bundle>;
     getMeasuresByMeasureSetId(
       measureSetId: string,

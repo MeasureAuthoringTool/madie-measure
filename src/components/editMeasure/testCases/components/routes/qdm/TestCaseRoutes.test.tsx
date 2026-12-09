@@ -85,10 +85,15 @@ jest.mock(
 );
 const mockGetValueSetsForDRCs = jest.fn();
 const mockGetQdmValueSetsExpansion = jest.fn();
+const mockGetDraftValueSetOverrides = jest.fn();
 
 jest.mock("@madie/madie-util", () => ({
   MadieAlert: require("@madie/madie-design-system/dist/react").MadieAlert,
   ...mockMeasureActionStubs,
+  useMeasureServiceApi: jest.fn(() => ({
+    getDraftValueSetOverrides: (...args) =>
+      mockGetDraftValueSetOverrides(...args),
+  })),
   useTerminologyServiceApi: jest.fn(() => ({
     getValueSetsForDRCs: (...args) => mockGetValueSetsForDRCs(...args),
     getQdmValueSetsExpansion: (...args) =>
@@ -179,6 +184,7 @@ describe("TestCaseRoutes", () => {
     mockedAxios.delete.mockResolvedValue({ data: {} });
     mockGetValueSetsForDRCs.mockReturnValue([]);
     mockGetQdmValueSetsExpansion.mockResolvedValue([]);
+    mockGetDraftValueSetOverrides.mockResolvedValue([]);
     CQMConversionMock.mockImplementation(() => {
       return useCqmConversionServiceMockResolved;
     });
