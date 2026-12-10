@@ -69,8 +69,8 @@ const convertToStratDto = (strat): StratificationDto[] => {
   };
   stratificationDtos.push(stratDto);
   strat.populationValues?.forEach((pop) => {
-    const expected: number = convertToNumber(strat.expected);
-    const actual: number = convertToNumber(strat.actual);
+    const expected: number = convertToNumber(pop.expected);
+    const actual: number = convertToNumber(pop.actual);
     const stratDto: StratificationDto = {
       id: strat.id,
       name: pop.name,
@@ -173,7 +173,7 @@ export const createExcelExportDtosForAllTestCases = (
       testCaseExecutionResults: testCaseExecutionResultDtos,
     };
     testCaseExcelExportDtos.push(testCaseExcelExportDto);
-    groupNumber += groupNumber;
+    groupNumber += 1;
   });
 
   return testCaseExcelExportDtos;
@@ -333,7 +333,7 @@ export function findDefinitionLogic(
   let definitionLogic = definition;
   if (callstack) {
     Object.values(callstack).forEach((cqlExpressions) => {
-      if (cqlExpressions[0].id === definition) {
+      if (cqlExpressions?.[0]?.id === definition) {
         definitionLogic = cqlExpressions[0].logic;
       }
     });
