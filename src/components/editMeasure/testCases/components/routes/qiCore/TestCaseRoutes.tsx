@@ -152,11 +152,20 @@ const TestCaseRoutes = () => {
       setContextFailure(false);
       const drcValueSets: ValueSet[] =
         terminologyService.current.getFhirValueSetsForDRCs(measureBundle);
+      const manifestExpansion =
+        measure.testCaseConfiguration?.manifestExpansion;
 
-      terminologyService.current
-        .getValueSetsExpansionForBundle(
-          measureBundle,
-          measure.testCaseConfiguration?.manifestExpansion
+      const draftValueSetOverridesPromise = manifestExpansion
+        ? measureService.current.getDraftValueSetOverrides(measure.id)
+        : Promise.resolve([]);
+
+      draftValueSetOverridesPromise
+        .then((draftValueSetOverrides) =>
+          terminologyService.current.getValueSetsExpansionForBundle(
+            measureBundle,
+            manifestExpansion,
+            draftValueSetOverrides
+          )
         )
         .then((vs: ValueSet[]) => {
           setValueSets([...drcValueSets, ...vs]);
