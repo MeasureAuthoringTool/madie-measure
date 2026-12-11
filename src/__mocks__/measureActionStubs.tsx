@@ -15,25 +15,26 @@ export const EXPORT_FAILURE_MESSAGE =
 export const getNewestMeasureInstance = jest.fn(
   (measures: any[]) => measures?.[0]
 );
-export const ExportAction = ({ onClick }: any) => (
-  <div>
-    <button data-testid="export-action-btn">Export</button>
-    <div
-      role="menuitem"
-      tabIndex={0}
-      onClick={() => onClick && onClick("Executable Export")}
-    >
-      Executable Export
+export const ExportAction = ({ onClick }: any) => {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div>
+      <button data-testid="export-action-btn" onClick={() => setOpen(true)}>
+        Export
+      </button>
+      {open &&
+        ["Executable Export", "Publishable Export"].map((type) => (
+          <button
+            key={type}
+            data-testid={`${type.toLowerCase().replace(" ", "-")}-option`}
+            onClick={() => onClick?.(type)}
+          >
+            {type}
+          </button>
+        ))}
     </div>
-    <div
-      role="menuitem"
-      tabIndex={0}
-      onClick={() => onClick && onClick("Publishable Export")}
-    >
-      Publishable Export
-    </div>
-  </div>
-);
+  );
+};
 export const ViewHRAction = ({ onClick }: any) => (
   <button data-testid="view-hr-action-btn" onClick={onClick}>
     View HR Action
