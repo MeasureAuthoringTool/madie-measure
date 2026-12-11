@@ -19,13 +19,20 @@ export const ExportAction = ({ onClick }: any) => {
   const [open, setOpen] = React.useState(false);
   return (
     <div>
-      <button data-testid="export-action-btn" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        data-testid="export-action-btn"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
         Export
       </button>
       {open &&
         ["Executable Export", "Publishable Export"].map((type) => (
           <button
             key={type}
+            type="button"
             data-testid={`${type.toLowerCase().replace(" ", "-")}-option`}
             onClick={() => onClick?.(type)}
           >
