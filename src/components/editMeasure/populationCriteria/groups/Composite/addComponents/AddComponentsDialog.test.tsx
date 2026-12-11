@@ -358,6 +358,45 @@ describe("AddComponentsDialog", () => {
     }
   });
 
+  it("only requests versions of the composite's model when a row is expanded", async () => {
+    const mockGetMeasuresBySetId = jest.fn().mockResolvedValue([]);
+    useMeasureServiceApi.mockReturnValue({
+      searchMeasuresByCriteria: jest.fn().mockResolvedValue({
+        content: data,
+        totalPages: 1,
+        totalElements: 2,
+        numberOfElements: 2,
+        pageable: { offset: 0 },
+      }),
+      getMeasuresByMeasureSetId: mockGetMeasuresBySetId,
+    });
+
+    render(
+      <AddComponentsDialog
+        open={true}
+        onClose={onCloseMock}
+        measure={{ ...mockMeasure, model: Model.QICORE_6_0_0 }}
+        compositeScoring="Opportunity"
+        components={[]}
+        submitComponentForm={jest.fn()}
+      />
+    );
+
+    await screen.findByText("Test Measure");
+    const expandButton = screen
+      .getAllByRole("row")[1]
+      .querySelector("span[role='button']");
+    await userEvent.click(expandButton);
+
+    await waitFor(() =>
+      expect(mockGetMeasuresBySetId).toHaveBeenCalledWith(
+        "set-1",
+        true,
+        expect.objectContaining({ model: Model.QICORE_6_0_0 })
+      )
+    );
+  });
+
   it("collapses row when expand icon is clicked again", async () => {
     const mockGetMeasuresBySetId = jest.fn().mockResolvedValue([
       {
