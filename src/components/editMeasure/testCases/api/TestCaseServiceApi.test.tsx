@@ -249,6 +249,71 @@ describe("TestCaseServiceApi Tests", () => {
     ).rejects.toThrow("Unable to Export QRDA");
   });
 
+  it("test exportQRDA submit uses validateStatus for 202 only", async () => {
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "FAILED" },
+    });
+
+    const groupDTOs: QrdaGroupExportDTO[] = [
+      {
+        groupId: "1",
+      } as QrdaGroupExportDTO,
+    ];
+
+    await expect(
+      testCaseService.exportQRDA("testMeasureId", {
+        measure: mockMeasure,
+        groupDTOs,
+      })
+    ).rejects.toThrow("Unable to Export QRDA");
+
+    const submitConfig = (axios.put as jest.Mock).mock.calls[0][2];
+    expect(typeof submitConfig.validateStatus).toBe("function");
+    expect(submitConfig.validateStatus(202)).toBe(true);
+    expect(submitConfig.validateStatus(200)).toBe(false);
+    expect(submitConfig.validateStatus(500)).toBe(false);
+  });
+
+  it("test exportQRDA poll uses validateStatus for 200 only", async () => {
+    jest.useFakeTimers();
+    const zippedQRDAData = new Blob(["zip-content"], {
+      type: "application/octet-stream",
+    });
+
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "PENDING" },
+    });
+    axios.get = jest.fn().mockResolvedValueOnce({
+      status: 200,
+      headers: { "content-type": "application/octet-stream" },
+      data: zippedQRDAData,
+    });
+
+    const groupDTOs: QrdaGroupExportDTO[] = [
+      {
+        groupId: "1",
+      } as QrdaGroupExportDTO,
+    ];
+
+    const exportPromise = testCaseService.exportQRDA("testMeasureId", {
+      measure: mockMeasure,
+      groupDTOs,
+    });
+
+    await jest.advanceTimersByTimeAsync(5000);
+    await exportPromise;
+
+    const pollConfig = (axios.get as jest.Mock).mock.calls[0][1];
+    expect(typeof pollConfig.validateStatus).toBe("function");
+    expect(pollConfig.validateStatus(200)).toBe(true);
+    expect(pollConfig.validateStatus(202)).toBe(false);
+    expect(pollConfig.validateStatus(500)).toBe(false);
+
+    jest.useRealTimers();
+  });
+
   it("test exportExcel success sends the DTOs gzipped", async () => {
     const excelBlob = new Blob(["excel-data"], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
