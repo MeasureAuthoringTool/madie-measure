@@ -129,46 +129,124 @@ describe("TestCaseServiceApi Tests", () => {
   });
 
   it("test exportQRDA success", async () => {
-    const zippedQRDAData = {
-      size: 635581,
+    jest.useFakeTimers();
+    const zippedQRDAData = new Blob(["zip-content"], {
       type: "application/octet-stream",
+    });
+    const pendingStatusBlob = {
+      text: jest.fn().mockResolvedValue(JSON.stringify({ status: "PENDING" })),
     };
-    const resp = { status: 200, data: zippedQRDAData };
-    axios.put = jest.fn().mockResolvedValueOnce(resp);
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "PENDING" },
+    });
+    axios.get = jest
+      .fn()
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: pendingStatusBlob,
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: { "content-type": "application/octet-stream" },
+        data: zippedQRDAData,
+      });
 
     const groupDTOs: QrdaGroupExportDTO[] = [
       {
         groupId: "1",
       } as QrdaGroupExportDTO,
     ];
-    const qrdaData = await testCaseService.exportQRDA("testMeasureId", {
+    const exportPromise = testCaseService.exportQRDA("testMeasureId", {
       measure: mockMeasure,
       groupDTOs: groupDTOs,
     });
+
+    await jest.advanceTimersByTimeAsync(10000);
+    const qrdaData = await exportPromise;
+
     expect(axios.put).toHaveBeenCalledTimes(1);
+    expect(axios.get).toHaveBeenCalledTimes(2);
     expect(qrdaData).toEqual(zippedQRDAData);
+
+    jest.useRealTimers();
   });
 
   it("test exportQRDA failure", async () => {
-    const resp = {
-      status: 500,
-    };
-    axios.put = jest.fn().mockRejectedValueOnce(resp);
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "FAILED" },
+    });
 
     const groupDTOs: QrdaGroupExportDTO[] = [
       {
         groupId: "1",
       } as QrdaGroupExportDTO,
     ];
-    try {
-      await testCaseService.exportQRDA("testMeasureId", {
+    await expect(
+      testCaseService.exportQRDA("testMeasureId", {
         measure: mockMeasure,
         groupDTOs: groupDTOs,
-      });
-      expect(axios.put).toHaveBeenCalledTimes(1);
-    } catch (error) {
-      expect(error.status).toBe(500);
-    }
+      })
+    ).rejects.toThrow("Unable to Export QRDA");
+  });
+
+  it("test exportQRDA failure when poll reports failed", async () => {
+    jest.useFakeTimers();
+    const failedStatusBlob = {
+      text: jest.fn().mockResolvedValue(JSON.stringify({ status: "FAILED" })),
+    };
+
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "PENDING" },
+    });
+    axios.get = jest.fn().mockResolvedValueOnce({
+      status: 200,
+      headers: { "content-type": "application/json" },
+      data: failedStatusBlob,
+    });
+
+    const groupDTOs: QrdaGroupExportDTO[] = [
+      {
+        groupId: "1",
+      } as QrdaGroupExportDTO,
+    ];
+
+    const exportPromise = testCaseService.exportQRDA("testMeasureId", {
+      measure: mockMeasure,
+      groupDTOs: groupDTOs,
+    });
+
+    const exportExpectation = expect(exportPromise).rejects.toThrow(
+      "Unable to Export QRDA"
+    );
+    await jest.advanceTimersByTimeAsync(5000);
+    await exportExpectation;
+    expect(axios.get).toHaveBeenCalledTimes(1);
+
+    jest.useRealTimers();
+  });
+
+  it("test exportQRDA failure when submit response is invalid", async () => {
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { status: "PENDING" },
+    });
+
+    const groupDTOs: QrdaGroupExportDTO[] = [
+      {
+        groupId: "1",
+      } as QrdaGroupExportDTO,
+    ];
+
+    await expect(
+      testCaseService.exportQRDA("testMeasureId", {
+        measure: mockMeasure,
+        groupDTOs: groupDTOs,
+      })
+    ).rejects.toThrow("Unable to Export QRDA");
   });
 
   it("test exportExcel success sends the DTOs gzipped", async () => {

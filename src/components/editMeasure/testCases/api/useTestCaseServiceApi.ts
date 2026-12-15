@@ -37,6 +37,21 @@ export type QrdaRequestDTO = {
   groupDTOs: QrdaGroupExportDTO[];
 };
 
+type QrdaExportSubmitResponse = {
+  jobId: string;
+  status: QrdaExportJobStatus;
+};
+
+type QrdaExportJobStatus = "PENDING" | "COMPLETED" | "FAILED";
+
+type QrdaExportJobState = {
+  status: QrdaExportJobStatus;
+  measureId?: string;
+  jobId?: string;
+};
+
+const QRDA_EXPORT_POLL_INTERVAL_MS = 5000;
+
 export interface ShiftDatesResponse {
   failed: string[];
   shifted: string[];
@@ -58,8 +73,20 @@ export const SHIFT_TEST_CASE_DATES_ERROR =
 export const SHIFT_TEST_CASE_DATES_ERROR_TEST_CASE_LOCKED =
   "One or more of the Test Cases are locked by another user. Test Case Dates cannot be shifted.";
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Poll requests use responseType "blob", so a JSON job status arrives as a Blob.
+const parseQrdaJobState = async (payload: Blob): Promise<QrdaExportJobState> =>
+  JSON.parse(await payload.text());
+
 export class TestCaseServiceApi {
   constructor(private baseUrl: string, private getAccessToken: () => string) {}
+
+  private getAuthHeaders() {
+    return {
+      Authorization: `Bearer ${this.getAccessToken()}`,
+    };
+  }
 
   async createTestCase(testCase: TestCase, measureId: string) {
     try {
@@ -67,9 +94,7 @@ export class TestCaseServiceApi {
         `${this.baseUrl}/measures/${measureId}/test-cases`,
         testCase,
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       return response.data;
@@ -87,9 +112,7 @@ export class TestCaseServiceApi {
       const response = await axios.get<TestCase[]>(
         `${this.baseUrl}/measures/${measureId}/test-cases`,
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       return response.data || [];
@@ -109,9 +132,7 @@ export class TestCaseServiceApi {
         `${this.baseUrl}/measures/${measureId}/test-cases/${testCaseId}`,
         {
           params: { validate: validateTest },
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       return response.data;
@@ -128,9 +149,7 @@ export class TestCaseServiceApi {
       const response = await axios.get<string[]>(
         `${this.baseUrl}/measures/${measureId}/test-cases/series`,
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       return response.data;
@@ -155,9 +174,7 @@ export class TestCaseServiceApi {
         `${this.baseUrl}/measures/${measureId}/test-cases/${testCase.id}`,
         testCase,
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       return response.data;
@@ -178,9 +195,7 @@ export class TestCaseServiceApi {
       `${this.baseUrl}/measures/${measureId}/test-cases`,
       {
         data: [...testCaseIds],
-        headers: {
-          Authorization: `Bearer ${this.getAccessToken()}`,
-        },
+        headers: this.getAuthHeaders(),
       }
     );
   }
@@ -193,9 +208,7 @@ export class TestCaseServiceApi {
       `${this.baseUrl}/measures/${measureId}/test-cases/imports`,
       testCasesImportRequest,
       {
-        headers: {
-          Authorization: `Bearer ${this.getAccessToken()}`,
-        },
+        headers: this.getAuthHeaders(),
       }
     );
   }
@@ -211,9 +224,7 @@ export class TestCaseServiceApi {
       testCaseIds,
       {
         params: { bundleType: bundleType },
-        headers: {
-          Authorization: `Bearer ${this.getAccessToken()}`,
-        },
+        headers: this.getAuthHeaders(),
         responseType: "blob",
         signal,
       }
@@ -231,9 +242,7 @@ export class TestCaseServiceApi {
         bundle,
         {
           params: { model: model, lenientPatientRefs: lenientPatientRefs },
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       return response.data;
@@ -279,9 +288,7 @@ export class TestCaseServiceApi {
         `${this.baseUrl}/measures/${measureId}/test-cases/update-json-metadata`,
         selectedTestCaseIds,
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       return response.data;
@@ -294,17 +301,55 @@ export class TestCaseServiceApi {
     measureId: string,
     requestDto: QrdaRequestDTO
   ): Promise<Blob> {
-    const response = await axios.put(
-      `${this.baseUrl}/measures/${measureId}/test-cases/qrda`,
+    const url = `${this.baseUrl}/measures/${measureId}/test-cases/qrda`;
+    const submitResponse = await axios.put<QrdaExportSubmitResponse>(
+      url,
       requestDto,
       {
-        headers: {
-          Authorization: `Bearer ${this.getAccessToken()}`,
-        },
-        responseType: "blob",
+        headers: this.getAuthHeaders(),
+        validateStatus: (status) => status === 202,
       }
     );
-    return response.data;
+
+    const { jobId, status } = submitResponse.data || {};
+    if (!jobId || !status) {
+      throw new Error("Unable to Export QRDA");
+    }
+
+    let jobState = status;
+
+    if (jobState === "FAILED") {
+      throw new Error("Unable to Export QRDA");
+    }
+
+    while (jobState === "PENDING") {
+      await sleep(QRDA_EXPORT_POLL_INTERVAL_MS);
+      const pollResponse = await axios.get<Blob>(`${url}/${jobId}`, {
+        headers: this.getAuthHeaders(),
+        responseType: "blob",
+        validateStatus: (statusCode) => statusCode === 200,
+      });
+
+      const contentType = (
+        (pollResponse.headers["content-type"] as string) || ""
+      ).toLowerCase();
+
+      if (contentType.includes("application/octet-stream")) {
+        // Job finished: backend returns the QRDA zip package
+        return pollResponse.data;
+      }
+
+      if (contentType.includes("application/json")) {
+        // Job still running: backend returns the job status JSON
+        jobState = (await parseQrdaJobState(pollResponse.data)).status;
+      }
+
+      if (jobState === "FAILED") {
+        throw new Error("Unable to Export QRDA");
+      }
+    }
+
+    throw new Error("Unable to Export QRDA");
   }
 
   async exportExcel(
@@ -317,7 +362,7 @@ export class TestCaseServiceApi {
       await gzipJson(testCaseExcelExportDtos),
       {
         headers: {
-          Authorization: `Bearer ${this.getAccessToken()}`,
+          ...this.getAuthHeaders(),
           "Content-Type": "application/json",
           "Content-Encoding": "gzip",
         },
@@ -339,9 +384,7 @@ export class TestCaseServiceApi {
         `${this.baseUrl}/measures/${measureId}/test-cases/qdm/shift-dates`,
         testCaseIds,
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
           params: { shifted: shifted },
         }
       );
@@ -396,9 +439,7 @@ export class TestCaseServiceApi {
         `${this.baseUrl}/measures/${measureId}/test-cases/qdm/shift-all-dates`,
         {
           params: { shifted: shifted },
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       if (!response || !response.data) {
@@ -423,9 +464,7 @@ export class TestCaseServiceApi {
         `${this.baseUrl}/measures/${measureId}/test-cases/qicore/shift-all-dates`,
         {},
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
           params: { shifted: shifted },
         }
       );
@@ -452,9 +491,7 @@ export class TestCaseServiceApi {
         `${this.baseUrl}/measures/${sourceMeasureId}/test-cases/copy-to?targetMeasureId=${targetMeasureId}`,
         testCaseIds,
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       if (!response || !response.data) {
@@ -473,9 +510,7 @@ export class TestCaseServiceApi {
         `${this.baseUrl}/measures/${measureId}/test-cases/${testCaseId}/lock`,
         {},
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       return response.data;
@@ -489,9 +524,7 @@ export class TestCaseServiceApi {
       const response = await axios.delete<String>(
         `${this.baseUrl}/test-cases/${testCaseId}/lock`,
         {
-          headers: {
-            Authorization: `Bearer ${this.getAccessToken()}`,
-          },
+          headers: this.getAuthHeaders(),
         }
       );
       return response.data;
