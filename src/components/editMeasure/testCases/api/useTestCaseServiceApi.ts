@@ -37,7 +37,7 @@ export type QrdaRequestDTO = {
   groupDTOs: QrdaGroupExportDTO[];
 };
 
-type QrdaExportSubmitResponse = {
+type QrdaExportJobResponse = {
   jobId: string;
   status: QrdaExportJobStatus;
 };
@@ -302,7 +302,7 @@ export class TestCaseServiceApi {
     requestDto: QrdaRequestDTO
   ): Promise<Blob> {
     const url = `${this.baseUrl}/measures/${measureId}/test-cases/qrda`;
-    const submitResponse = await axios.put<QrdaExportSubmitResponse>(
+    const submitResponse = await axios.put<QrdaExportJobResponse>(
       url,
       requestDto,
       {
