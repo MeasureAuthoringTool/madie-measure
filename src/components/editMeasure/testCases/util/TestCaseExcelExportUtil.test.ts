@@ -3,6 +3,14 @@ import {
   createExcelExportDtosForAllTestCases,
   convertToNumber,
   getReformattedDob,
+  populatePopulationDtos,
+  populateStratificationDtos,
+  getDataElementByStatus,
+  buildTestCaseExecutionResult,
+  getTestCaseExecutionDefinitionsInfo,
+  getTestCaseExecutionFunctionsInfo,
+  definitionFilterCondition,
+  findDefinitionLogic,
 } from "./TestCaseExcelExportUtil";
 import {
   Measure,
@@ -739,6 +747,235 @@ describe("TestCaseExcelExportUtil", () => {
   it("test convertToNumber string", () => {
     const result = convertToNumber("3");
     expect(result).toBe(3);
+  });
+});
+
+describe("Excel export population and stratification helpers", () => {
+  it("converts and compares population values", () => {
+    const result = populatePopulationDtos(groupPopulation1);
+
+    expect(result).toEqual([
+      {
+        name: PopulationType.INITIAL_POPULATION,
+        expected: 1,
+        actual: 2,
+        pass: false,
+      },
+      { name: PopulationType.DENOMINATOR, expected: 3, actual: 4, pass: false },
+      { name: PopulationType.NUMERATOR, expected: 5, actual: 6, pass: false },
+    ]);
+  });
+
+  it("handles boolean population values and missing population values", () => {
+    expect(
+      populatePopulationDtos({ populationValues: [] } as GroupPopulation)
+    ).toEqual([]);
+    expect(
+      populatePopulationDtos({
+        populationValues: [
+          {
+            name: PopulationType.INITIAL_POPULATION,
+            expected: true,
+            actual: false,
+          },
+        ],
+      } as GroupPopulation)
+    ).toEqual([
+      {
+        name: PopulationType.INITIAL_POPULATION,
+        expected: 1,
+        actual: 0,
+        pass: false,
+      },
+    ]);
+  });
+
+  it("builds grouped stratifications and preserves population-level actual values", () => {
+    const result = populateStratificationDtos(
+      groupPopulation1,
+      1,
+      1,
+      testCase1.id
+    );
+
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({
+      testCaseId: testCase1.id,
+      stratId: "f0b3c08d-1164-48d8-bc71-aed87499099f",
+      stratName: "PopSet1 Stratification 1",
+    });
+    expect(result[0].stratificationDtos).toEqual([
+      {
+        id: "f0b3c08d-1164-48d8-bc71-aed87499099f",
+        name: "STRAT",
+        expected: 1,
+        actual: 0,
+        pass: false,
+      },
+      {
+        id: "f0b3c08d-1164-48d8-bc71-aed87499099f",
+        name: PopulationType.INITIAL_POPULATION,
+        expected: 1,
+        actual: 1,
+        pass: true,
+      },
+      {
+        id: "f0b3c08d-1164-48d8-bc71-aed87499099f",
+        name: PopulationType.DENOMINATOR,
+        expected: 1,
+        actual: 1,
+        pass: true,
+      },
+      {
+        id: "f0b3c08d-1164-48d8-bc71-aed87499099f",
+        name: PopulationType.NUMERATOR,
+        expected: 1,
+        actual: 1,
+        pass: true,
+      },
+    ]);
+  });
+
+  it("returns no stratifications when none are present", () => {
+    expect(
+      populateStratificationDtos(groupPopulation2, 2, 1, testCase2.id)
+    ).toEqual([]);
+  });
+});
+
+describe("Excel export patient and coverage helpers", () => {
+  it("returns data element display values by QDM status", () => {
+    const patient = JSON.parse(testCase1Json);
+    expect(getDataElementByStatus("gender", patient)).toBe("Female");
+    expect(getDataElementByStatus("race", patient)).toBe("Other Race");
+    expect(getDataElementByStatus("missing", patient)).toBeNull();
+  });
+
+  it("builds a test case execution result", () => {
+    const populations = populatePopulationDtos(groupPopulation1);
+    const stratifications = populateStratificationDtos(
+      groupPopulation1,
+      1,
+      1,
+      testCase1.id
+    );
+    const result = buildTestCaseExecutionResult(
+      testCase1,
+      {
+        [group1Id]: [],
+      },
+      cqlDefinitionCallstack as any,
+      populations,
+      stratifications
+    );
+
+    expect(result).toMatchObject({
+      testCaseId: testCase1.id,
+      populations,
+      last: "testSeries1",
+      first: "testTitle1",
+      birthdate: "11/12/1972",
+      ethnicity: "Hispanic or Latino",
+      race: "Other Race",
+      gender: "Female",
+      stratifications,
+      definitions: [],
+      functions: [],
+    });
+  });
+
+  it("returns sorted definition and function coverage", () => {
+    const coverage = {
+      [group1Id]: [
+        {
+          name: "Zulu",
+          type: undefined,
+          relevance: "TRUE",
+          result: "TRUE ([1])",
+        },
+        {
+          name: "Alpha",
+          type: undefined,
+          relevance: "FALSE",
+          result: "FALSE ([])",
+        },
+        { name: "Unused", type: undefined, relevance: "NA", result: "UNHIT" },
+        {
+          name: "Fn",
+          type: "FunctionDef",
+          relevance: "TRUE",
+          result: "TRUE ([1])",
+        },
+      ],
+    };
+
+    expect(
+      getTestCaseExecutionDefinitionsInfo(
+        testCase1,
+        coverage,
+        cqlDefinitionCallstack as any
+      )
+    ).toEqual([
+      { logic: "Alpha", actual: "FALSE ([])" },
+      { logic: "Zulu", actual: "TRUE ([1])" },
+    ]);
+    expect(
+      getTestCaseExecutionFunctionsInfo(
+        testCase1,
+        coverage,
+        cqlDefinitionCallstack as any
+      )
+    ).toEqual([{ logic: "Fn", actual: "TRUE ([1])" }]);
+  });
+
+  it("filters definitions, functions, and unused statements", () => {
+    expect(
+      definitionFilterCondition(
+        { type: undefined, relevance: "TRUE" },
+        "Definitions"
+      )
+    ).toBe(true);
+    expect(
+      definitionFilterCondition(
+        { type: undefined, relevance: "NA" },
+        "Definitions"
+      )
+    ).toBe(false);
+    expect(
+      definitionFilterCondition(
+        { type: "FunctionDef", relevance: "TRUE" },
+        "Functions"
+      )
+    ).toBe(true);
+    expect(
+      definitionFilterCondition(
+        { type: "FunctionDef", relevance: "TRUE" },
+        "Unused"
+      )
+    ).toBe(false);
+    expect(
+      definitionFilterCondition({ type: undefined, relevance: "NA" }, "Unused")
+    ).toBe(true);
+  });
+
+  it("finds definition logic and falls back to the definition name", () => {
+    const callstack = {
+      library: [{ id: "KnownDefinition", logic: "define KnownDefinition" }],
+    } as any;
+
+    expect(findDefinitionLogic(callstack, "KnownDefinition")).toBe(
+      "define KnownDefinition"
+    );
+    expect(findDefinitionLogic(callstack, "UnknownDefinition")).toBe(
+      "UnknownDefinition"
+    );
+    expect(findDefinitionLogic(null, "UnknownDefinition")).toBe(
+      "UnknownDefinition"
+    );
+  });
+
+  it("returns null for an unknown group number", () => {
+    expect(findGroupNumber([group1, group2], "missing-group")).toBeNull();
   });
 });
 
