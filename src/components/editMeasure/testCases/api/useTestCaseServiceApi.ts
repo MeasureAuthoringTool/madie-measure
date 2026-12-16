@@ -322,7 +322,7 @@ export class TestCaseServiceApi {
       throw new Error("Unable to Export QRDA");
     }
 
-    while (jobState === "PENDING") {
+    while (jobState === "PENDING" || jobState === "COMPLETED") {
       await sleep(QRDA_EXPORT_POLL_INTERVAL_MS);
       const pollResponse = await axios.get<Blob>(`${url}/${jobId}`, {
         headers: this.getAuthHeaders(),
