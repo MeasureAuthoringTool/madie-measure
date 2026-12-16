@@ -51,6 +51,8 @@ type QrdaExportJobState = {
 };
 
 const QRDA_EXPORT_POLL_INTERVAL_MS = 5000;
+// Bounds total polling time so a stuck PENDING job can't hang the export forever.
+const QRDA_EXPORT_POLL_TIMEOUT_MS = 5 * 60 * 1000;
 
 export interface ShiftDatesResponse {
   failed: string[];
@@ -322,7 +324,13 @@ export class TestCaseServiceApi {
       throw new Error("Unable to Export QRDA");
     }
 
+    const deadline = Date.now() + QRDA_EXPORT_POLL_TIMEOUT_MS;
+
     while (jobState === "PENDING" || jobState === "COMPLETED") {
+      if (Date.now() >= deadline) {
+        throw new Error("QRDA export timed out.");
+      }
+
       await sleep(QRDA_EXPORT_POLL_INTERVAL_MS);
       const pollResponse = await axios.get<Blob>(`${url}/${jobId}`, {
         headers: this.getAuthHeaders(),

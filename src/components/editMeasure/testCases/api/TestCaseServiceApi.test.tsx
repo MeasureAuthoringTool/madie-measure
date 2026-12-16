@@ -229,6 +229,43 @@ describe("TestCaseServiceApi Tests", () => {
     jest.useRealTimers();
   });
 
+  it("test exportQRDA failure when job stays PENDING past the poll deadline", async () => {
+    jest.useFakeTimers();
+    const pendingStatusBlob = {
+      text: jest.fn().mockResolvedValue(JSON.stringify({ status: "PENDING" })),
+    };
+
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "PENDING" },
+    });
+    axios.get = jest.fn().mockResolvedValue({
+      status: 200,
+      headers: { "content-type": "application/json" },
+      data: pendingStatusBlob,
+    });
+
+    const groupDTOs: QrdaGroupExportDTO[] = [
+      {
+        groupId: "1",
+      } as QrdaGroupExportDTO,
+    ];
+
+    const exportPromise = testCaseService.exportQRDA("testMeasureId", {
+      measure: mockMeasure,
+      groupDTOs,
+    });
+
+    const exportExpectation = expect(exportPromise).rejects.toThrow(
+      "QRDA export timed out."
+    );
+    // Advance well past the overall polling deadline while the job keeps reporting PENDING.
+    await jest.advanceTimersByTimeAsync(6 * 60 * 1000);
+    await exportExpectation;
+
+    jest.useRealTimers();
+  });
+
   it("test exportQRDA failure when submit response is invalid", async () => {
     axios.put = jest.fn().mockResolvedValueOnce({
       status: 202,
