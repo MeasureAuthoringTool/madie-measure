@@ -129,11 +129,13 @@ const mockMeasureServiceApi: MeasureServiceApi = {
   updateMeasure: jest.fn(),
   updateGroup: jest.fn(),
   deleteMeasureGroup: jest.fn(),
+  getDraftValueSetOverrides: jest.fn().mockResolvedValue([]),
 } as unknown as MeasureServiceApi;
 describe("TestCaseRoutes", () => {
   beforeEach(() => {
     mockGetFhirValueSetsForDRCs.mockReturnValue([]);
     mockGetValueSetsExpansionForBundle.mockResolvedValue(valueSets);
+    mockMeasureServiceApi.getDraftValueSetOverrides.mockResolvedValue([]);
   });
 
   afterEach(() => {
