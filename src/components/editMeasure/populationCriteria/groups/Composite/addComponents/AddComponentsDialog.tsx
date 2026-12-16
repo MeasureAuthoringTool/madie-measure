@@ -179,6 +179,7 @@ export default function AddComponentsDialog({
 
     if (!isRowCurrentlyExpanded) {
       const searchCriteria: any = {
+        model: measure?.model,
         fromCompositeMeasureComponent: true,
         allowedScoringTypes: getAllowedScoringTypes(compositeScoring),
       };

@@ -11,7 +11,11 @@ import {
   MeasureErrorType,
   TestCaseImportOutcome,
 } from "@madie/madie-models";
-import { measureStore, useTerminologyServiceApi } from "@madie/madie-util";
+import {
+  measureStore,
+  useMeasureServiceApi,
+  useTerminologyServiceApi,
+} from "@madie/madie-util";
 import { CqmMeasure, ValueSet } from "cqm-models";
 import useCqmConversionService from "../../../api/CqmModelConversionService";
 import { QdmExecutionContextProvider } from "./QdmExecutionContext";
@@ -49,6 +53,7 @@ const TestCaseRoutes = () => {
   const [cqmMeasure, setCqmMeasure] = useState<CqmMeasure>();
 
   const cqmService = useRef(useCqmConversionService());
+  const measureService = useRef(useMeasureServiceApi());
   const terminologyService = useRef(useTerminologyServiceApi());
 
   const prevMeasureRef = useRef(null);
@@ -195,10 +200,16 @@ const TestCaseRoutes = () => {
       setCqmMeasureErrors(() => []);
       const drcValueSets: ValueSet[] =
         terminologyService.current.getValueSetsForDRCs(convertedMeasure);
+      const manifestExpansion =
+        measure.testCaseConfiguration?.manifestExpansion;
+      const draftValueSetOverrides = manifestExpansion
+        ? await measureService.current.getDraftValueSetOverrides(measure.id)
+        : [];
       const vs = await terminologyService.current.getQdmValueSetsExpansion(
         convertedMeasure,
-        measure.testCaseConfiguration?.manifestExpansion,
-        getValueSetAbortController.current.signal
+        manifestExpansion,
+        getValueSetAbortController.current.signal,
+        draftValueSetOverrides
       );
       const newCqmMeasure = {
         ...convertedMeasure,
