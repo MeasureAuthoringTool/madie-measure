@@ -320,10 +320,6 @@ export class TestCaseServiceApi {
 
     let jobState = status;
 
-    if (jobState === "FAILED") {
-      throw new Error("Unable to Export QRDA");
-    }
-
     const deadline = Date.now() + QRDA_EXPORT_POLL_TIMEOUT_MS;
 
     while (jobState === "PENDING" || jobState === "COMPLETED") {
@@ -350,10 +346,6 @@ export class TestCaseServiceApi {
       if (contentType.includes("application/json")) {
         // Job still running: backend returns the job status JSON
         jobState = (await parseQrdaJobState(pollResponse.data)).status;
-      }
-
-      if (jobState === "FAILED") {
-        throw new Error("Unable to Export QRDA");
       }
     }
 

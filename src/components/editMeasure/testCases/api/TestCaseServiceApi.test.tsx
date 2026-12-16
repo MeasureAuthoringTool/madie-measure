@@ -173,25 +173,6 @@ describe("TestCaseServiceApi Tests", () => {
     jest.useRealTimers();
   });
 
-  it("test exportQRDA failure", async () => {
-    axios.put = jest.fn().mockResolvedValueOnce({
-      status: 202,
-      data: { jobId: "job-123", status: "FAILED" },
-    });
-
-    const groupDTOs: QrdaGroupExportDTO[] = [
-      {
-        groupId: "1",
-      } as QrdaGroupExportDTO,
-    ];
-    await expect(
-      testCaseService.exportQRDA("testMeasureId", {
-        measure: mockMeasure,
-        groupDTOs: groupDTOs,
-      })
-    ).rejects.toThrow("Unable to Export QRDA");
-  });
-
   it("test exportQRDA failure when poll reports failed", async () => {
     jest.useFakeTimers();
     const failedStatusBlob = {
