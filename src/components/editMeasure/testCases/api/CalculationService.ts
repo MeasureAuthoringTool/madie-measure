@@ -6,11 +6,10 @@ import {
   ExecutionResult,
   MRCalculationOutput,
   PopulationResult,
-  SDEResult,
   StratifierResult,
 } from "fqm-execution";
-import {prettyFHIRObject} from "fqm-execution/build/calculation/ClauseResultsBuilder";
-import {FHIRWrapper} from "cql-exec-fhir";
+import { prettyFHIRObject } from "fqm-execution/build/calculation/ClauseResultsBuilder";
+import { FHIRWrapper } from "cql-exec-fhir";
 import {
   Group,
   Measure,
@@ -19,13 +18,13 @@ import {
   StratificationExpectedValue,
   TestCase,
 } from "@madie/madie-models";
-import {Bundle, Element, Measure as FhirMeasure, MeasureReport, ValueSet,} from "fhir/r4";
+import { Bundle, ValueSet } from "fhir/r4";
 import * as _ from "lodash";
 
-import {PopulationType as FqmPopulationType} from "fqm-execution/build/types/Enums";
-import {getPopulationTypesForScoring} from "../util/PopulationsMap";
-import {isTestCasePopulationObservation} from "../util/Utils";
-import {GroupPopulation} from "@madie/madie-models/dist/TestCase";
+import { PopulationType as FqmPopulationType } from "fqm-execution/build/types/Enums";
+import { getPopulationTypesForScoring } from "../util/PopulationsMap";
+import { isTestCasePopulationObservation } from "../util/Utils";
+import { GroupPopulation } from "@madie/madie-models/dist/TestCase";
 
 export enum ExecutionStatusType {
   NA = "NA",
