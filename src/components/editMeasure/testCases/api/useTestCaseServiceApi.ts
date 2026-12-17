@@ -37,11 +37,6 @@ export type QrdaRequestDTO = {
   groupDTOs: QrdaGroupExportDTO[];
 };
 
-type QrdaExportJobResponse = {
-  jobId: string;
-  status: QrdaExportJobStatus;
-};
-
 type QrdaExportJobStatus = "PENDING" | "COMPLETED" | "FAILED";
 
 type QrdaExportJobState = {
@@ -50,6 +45,7 @@ type QrdaExportJobState = {
   jobId?: string;
 };
 
+// Polling interval for QRDA export job status checks (in milliseconds)
 const QRDA_EXPORT_POLL_INTERVAL_MS = 5000;
 // Bounds total polling time so a stuck PENDING job can't hang the export forever.
 const QRDA_EXPORT_POLL_TIMEOUT_MS = 5 * 60 * 1000;
@@ -304,7 +300,7 @@ export class TestCaseServiceApi {
     requestDto: QrdaRequestDTO
   ): Promise<Blob> {
     const url = `${this.baseUrl}/measures/${measureId}/test-cases/qrda`;
-    const submitResponse = await axios.put<QrdaExportJobResponse>(
+    const submitResponse = await axios.put<QrdaExportJobState>(
       url,
       requestDto,
       {
