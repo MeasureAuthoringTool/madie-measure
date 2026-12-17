@@ -48,7 +48,7 @@ type QrdaExportJobState = {
 // Polling interval for QRDA export job status checks (in milliseconds)
 const QRDA_EXPORT_POLL_INTERVAL_MS = 5000;
 // Bounds total polling time so a stuck PENDING job can't hang the export forever.
-const QRDA_EXPORT_POLL_TIMEOUT_MS = 5 * 60 * 1000;
+const QRDA_EXPORT_POLL_TIMEOUT_MS = 300000;
 
 export interface ShiftDatesResponse {
   failed: string[];
