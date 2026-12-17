@@ -769,10 +769,9 @@ describe("ActionCenter", () => {
 
     userEvent.click(await screen.findByTestId("export-action-btn"));
 
-    const exportForPublishingButton = await screen.findByRole("menuitem", {
-      name: "Publishable Export",
-    });
-    userEvent.click(exportForPublishingButton);
+    userEvent.click(
+      await screen.findByRole("button", { name: "Publishable Export" })
+    );
 
     expect(updateTargetMeasure).toHaveBeenCalledWith(qdmMeasure);
     expect(exportMeasure).toHaveBeenCalledWith("Error");
@@ -801,10 +800,9 @@ describe("ActionCenter", () => {
 
     userEvent.click(await screen.findByTestId("export-action-btn"));
 
-    const exportForPublishingButton = await screen.findByRole("menuitem", {
-      name: "Executable Export",
-    });
-    userEvent.click(exportForPublishingButton);
+    userEvent.click(
+      await screen.findByRole("button", { name: "Executable Export" })
+    );
 
     expect(updateTargetMeasure).toHaveBeenCalledWith(qdmMeasure);
     expect(exportMeasure).toHaveBeenCalledWith("Info");
