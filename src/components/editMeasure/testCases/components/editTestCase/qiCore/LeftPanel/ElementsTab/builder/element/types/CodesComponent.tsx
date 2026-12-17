@@ -102,10 +102,14 @@ const CodesComponent = ({
             valueSetMeta.version
           )
           .then((valueSetExpansion) => {
-            if (valueSetExpansion?.valueSetExpansion) {
-              const valueSet = JSON.parse(valueSetExpansion?.valueSetExpansion);
-              setCodes(flattenContains(valueSet?.expansion?.contains ?? []));
-              setExpansionErrorMessage(null);
+            if (!valueSetExpansion.errorCode) {
+              if (valueSetExpansion?.valueSetExpansion) {
+                const valueSet = JSON.parse(
+                  valueSetExpansion?.valueSetExpansion
+                );
+                setCodes(flattenContains(valueSet?.expansion?.contains ?? []));
+                setExpansionErrorMessage(null);
+              }
             } else {
               setCodes([]);
               setExpansionErrorMessage(

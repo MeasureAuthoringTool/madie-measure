@@ -81,4 +81,22 @@ describe("getMultipleCardinalityLabel", () => {
     const expectedOutput = "Category";
     expect(getMultipleCardinalityLabel(input)).toEqual(expectedOutput);
   });
+
+  it("should preserve acronyms", () => {
+    expect(getMultipleCardinalityLabel("Patient.identifier.URI")).toEqual(
+      "URI"
+    );
+  });
+
+  it("should format an array property with a camel-case name", () => {
+    expect(
+      getMultipleCardinalityLabel("ClaimResponse.item[0].itemSequence")
+    ).toEqual("Item Sequence");
+  });
+
+  it("should use a simple final path segment", () => {
+    expect(getMultipleCardinalityLabel("Patient.name.family")).toEqual(
+      "Family"
+    );
+  });
 });
