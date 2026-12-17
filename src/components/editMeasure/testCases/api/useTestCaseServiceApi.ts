@@ -41,8 +41,8 @@ type QrdaExportJobStatus = "PENDING" | "COMPLETED" | "FAILED";
 
 type QrdaExportJobState = {
   status: QrdaExportJobStatus;
-  measureId?: string;
-  jobId?: string;
+  measureId: string;
+  jobId: string;
 };
 
 // Polling interval for QRDA export job status checks (in milliseconds)
