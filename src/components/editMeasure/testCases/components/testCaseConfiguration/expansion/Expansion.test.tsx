@@ -1,5 +1,5 @@
 import * as React from "react";
-import { screen, render, waitFor } from "@testing-library/react";
+import { screen, render, waitFor, within } from "@testing-library/react";
 import { Measure } from "@madie/madie-models";
 import userEvent from "@testing-library/user-event";
 // @ts-ignore
@@ -15,6 +15,7 @@ import {
   ServiceConfig,
 } from "../../../../../../api/ServiceContext";
 import axios from "../../../../../../api/axios-instance";
+import { QdmMeasureCQL } from "../../../../../common/QdmMeasureCQL";
 
 const mockServiceConfig = {
   measureService: { baseUrl: "measure.url" },
@@ -77,6 +78,8 @@ const mockMeasureServiceApi: MeasureServiceApi = {
   updateGroup: jest.fn(),
   deleteMeasureGroup: jest.fn(),
   updateMeasureTestCaseConfiguration: jest.fn(),
+  getDraftValueSetOverrides: jest.fn().mockResolvedValue([]),
+  updateDraftValueSetOverrides: jest.fn().mockResolvedValue([]),
 } as unknown as MeasureServiceApi;
 jest.mock("../../../../../../api/axios-instance");
 const mockedAxios = axios as jest.Mocked<typeof axios>;
@@ -381,5 +384,303 @@ describe("Expansion component", () => {
         name: "Discard Changes",
       })
     ).toBeDisabled();
+  });
+});
+
+describe("Expansion component - Draft Value Set Overrides table", () => {
+  // Anthracycline Injectable, the first value set declared in the QDM CQL
+  const firstValueSetOid = "2.16.840.1.113883.3.1444.5.244";
+  const cancerOid = "2.16.840.1.113883.3.526.3.1010";
+  const raceOid = "2.16.840.1.114222.4.11.836";
+
+  const measureWithCql = {
+    ...measureWithTestCaseConfiguration,
+    cql: QdmMeasureCQL,
+  };
+
+  const savedOverride = {
+    oid: cancerOid,
+    url: null,
+    name: "Cancer",
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (checkUserCanEdit as jest.Mock).mockImplementation(() => true);
+    measureStore.state.mockImplementation(() => measureWithCql);
+    mockGetManifestList.mockResolvedValue({
+      data: mockManifestList,
+      status: 200,
+    });
+    mockMeasureServiceApi.getDraftValueSetOverrides = jest
+      .fn()
+      .mockResolvedValue([]);
+    mockMeasureServiceApi.updateDraftValueSetOverrides = jest
+      .fn()
+      .mockImplementation((measureId, overrides) => Promise.resolve(overrides));
+    mockMeasureServiceApi.updateMeasureTestCaseConfiguration = jest
+      .fn()
+      .mockResolvedValue(measureWithCql);
+  });
+
+  it("displays every value set referenced in the measure CQL once a manifest is selected", async () => {
+    renderExpansionComponent();
+
+    expect(
+      await screen.findByTestId("draft-value-set-overrides-table")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Draft Valueset Overrides")).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: /Valueset Name/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: /OID\/URL/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: /Include Draft/ })
+    ).toBeInTheDocument();
+
+    // The QDM CQL declares 15 value sets, 10 of which fit on the first page
+    expect(
+      within(
+        screen.getByTestId("draft-value-set-overrides-table-body")
+      ).getAllByRole("row")
+    ).toHaveLength(10);
+    expect(screen.getByText("1 - 10 of 15")).toBeInTheDocument();
+    expect(
+      screen.getByTestId(`value-set-identifier-${firstValueSetOid}`)
+    ).toHaveTextContent(firstValueSetOid);
+  });
+
+  it("defaults the Include Draft toggle to off when no override is stored", async () => {
+    renderExpansionComponent();
+
+    const toggle = await screen.findByTestId(
+      `include-draft-switch-${firstValueSetOid}`
+    );
+    expect(toggle).not.toBeChecked();
+    expect(
+      mockMeasureServiceApi.getDraftValueSetOverrides
+    ).toHaveBeenCalledWith(measureWithCql.id);
+  });
+
+  it("shows the Include Draft toggle as on for a stored override", async () => {
+    mockMeasureServiceApi.getDraftValueSetOverrides = jest
+      .fn()
+      .mockResolvedValue([savedOverride]);
+    renderExpansionComponent();
+
+    expect(
+      await screen.findByTestId(`include-draft-switch-${cancerOid}`)
+    ).toBeChecked();
+    expect(
+      screen.getByTestId(`include-draft-switch-${firstValueSetOid}`)
+    ).not.toBeChecked();
+  });
+
+  it("persists an override when a value set is toggled on and saved", async () => {
+    renderExpansionComponent();
+
+    const toggle = await screen.findByTestId(
+      `include-draft-switch-${firstValueSetOid}`
+    );
+    userEvent.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+
+    const saveButton = screen.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    userEvent.click(saveButton);
+
+    await waitFor(() =>
+      expect(
+        mockMeasureServiceApi.updateDraftValueSetOverrides
+      ).toHaveBeenCalledWith(measureWithCql.id, [
+        {
+          oid: firstValueSetOid,
+          url: null,
+          name: "Anthracycline Injectable",
+        },
+      ])
+    );
+    expect(
+      await screen.findByTestId("manifest-expansion-success-text")
+    ).toHaveTextContent("Expansion details Updated Successfully");
+    // the saved toggle stays on once the stored overrides are reloaded
+    expect(toggle).toBeChecked();
+  });
+
+  it("removes an override when a value set is toggled off and saved", async () => {
+    mockMeasureServiceApi.getDraftValueSetOverrides = jest
+      .fn()
+      .mockResolvedValue([savedOverride]);
+    renderExpansionComponent();
+
+    const toggle = await screen.findByTestId(
+      `include-draft-switch-${cancerOid}`
+    );
+    await waitFor(() => expect(toggle).toBeChecked());
+    userEvent.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+
+    userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(
+        mockMeasureServiceApi.updateDraftValueSetOverrides
+      ).toHaveBeenCalledWith(measureWithCql.id, [])
+    );
+    expect(toggle).not.toBeChecked();
+  });
+
+  it("keeps unsaved toggle selections when navigating between pages", async () => {
+    renderExpansionComponent();
+
+    const firstPageToggle = await screen.findByTestId(
+      `include-draft-switch-${firstValueSetOid}`
+    );
+    userEvent.click(firstPageToggle);
+    await waitFor(() => expect(firstPageToggle).toBeChecked());
+
+    // Race is declared last, so it only shows up on the second page
+    expect(
+      screen.queryByTestId(`include-draft-switch-${raceOid}`)
+    ).not.toBeInTheDocument();
+    userEvent.click(screen.getByRole("button", { name: "Go to page 2" }));
+
+    const secondPageToggle = await screen.findByTestId(
+      `include-draft-switch-${raceOid}`
+    );
+    userEvent.click(secondPageToggle);
+    await waitFor(() => expect(secondPageToggle).toBeChecked());
+
+    userEvent.click(screen.getByRole("button", { name: "Go to page 1" }));
+    expect(
+      await screen.findByTestId(`include-draft-switch-${firstValueSetOid}`)
+    ).toBeChecked();
+
+    userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(
+        mockMeasureServiceApi.updateDraftValueSetOverrides
+      ).toHaveBeenCalledWith(
+        measureWithCql.id,
+        expect.arrayContaining([
+          expect.objectContaining({ oid: firstValueSetOid }),
+          expect.objectContaining({ oid: raceOid }),
+        ])
+      )
+    );
+    expect(
+      mockMeasureServiceApi.updateDraftValueSetOverrides.mock.calls[0][1]
+    ).toHaveLength(2);
+  });
+
+  it("flags a stored override that the measure CQL no longer references", async () => {
+    mockMeasureServiceApi.getDraftValueSetOverrides = jest
+      .fn()
+      .mockResolvedValue([
+        { oid: "2.16.840.1.999", url: null, name: "Retired Value Set" },
+      ]);
+    renderExpansionComponent();
+
+    expect(
+      await screen.findByTestId("draft-value-set-overrides-table")
+    ).toBeInTheDocument();
+    // sort by Include Draft descending to bring the stored override into view
+    userEvent.click(screen.getByTestId("sort-by-includeDraft"));
+    userEvent.click(screen.getByTestId("sort-by-includeDraft"));
+
+    expect(
+      await screen.findByTestId("value-set-not-in-cql-text-2.16.840.1.999")
+    ).toHaveTextContent("No longer used in measure CQL");
+    expect(
+      screen.getByTestId("value-set-not-in-cql-icon-2.16.840.1.999")
+    ).toHaveAttribute(
+      "aria-label",
+      "Valueset no longer used in measure CQL. This valueset is no longer referenced in the measure CQL. The draft override does not affect the measure and can be removed."
+    );
+    expect(
+      screen.getByTestId("include-draft-switch-2.16.840.1.999")
+    ).toBeChecked();
+  });
+
+  it("removes the table and leaves the stored overrides alone when switching to Latest", async () => {
+    renderExpansionComponent();
+
+    expect(
+      await screen.findByTestId("draft-value-set-overrides-table")
+    ).toBeInTheDocument();
+
+    userEvent.click(screen.getByLabelText("Latest") as HTMLInputElement);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("draft-value-set-overrides-table")
+      ).not.toBeInTheDocument()
+    );
+
+    userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(
+        mockMeasureServiceApi.updateMeasureTestCaseConfiguration
+      ).toHaveBeenCalled()
+    );
+    expect(
+      mockMeasureServiceApi.updateDraftValueSetOverrides
+    ).not.toHaveBeenCalled();
+  });
+
+  it("renders the table read only for a user without edit rights", async () => {
+    (checkUserCanEdit as jest.Mock).mockImplementation(() => false);
+    mockMeasureServiceApi.getDraftValueSetOverrides = jest
+      .fn()
+      .mockResolvedValue([savedOverride]);
+    renderExpansionComponent();
+
+    expect(
+      await screen.findByTestId("draft-value-set-overrides-table")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId(`include-draft-switch-${cancerOid}`)
+    ).toBeDisabled();
+    expect(
+      screen.getByTestId(`include-draft-switch-${firstValueSetOid}`)
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("toasts when the stored overrides cannot be fetched", async () => {
+    mockMeasureServiceApi.getDraftValueSetOverrides = jest
+      .fn()
+      .mockRejectedValue(
+        new Error("Unable to fetch draft value set overrides for measure m1234")
+      );
+    renderExpansionComponent();
+
+    expect(
+      await screen.findByTestId("manifest-expansion-generic-error-text")
+    ).toHaveTextContent(
+      "Error fetching draft value set overrides : Unable to fetch draft value set overrides for measure m1234"
+    );
+  });
+
+  it("toasts when the overrides cannot be saved", async () => {
+    mockMeasureServiceApi.updateDraftValueSetOverrides = jest
+      .fn()
+      .mockRejectedValue(new Error("boom"));
+    renderExpansionComponent();
+
+    const toggle = await screen.findByTestId(
+      `include-draft-switch-${firstValueSetOid}`
+    );
+    userEvent.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+    userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByTestId("manifest-expansion-generic-error-text")
+    ).toHaveTextContent("Error updating Expansion details: boom");
   });
 });
