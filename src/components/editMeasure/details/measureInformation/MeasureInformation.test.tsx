@@ -1185,7 +1185,7 @@ describe("MeasureInformation component", () => {
       expect(cqlLibraryNameText).toHaveProperty("readOnly", true);
 
       const ecqmTitleText = screen.getByRole("textbox", {
-        name: "eCQM Abbreviated Title",
+        name: "Measure Abbreviated Title",
       }) as HTMLInputElement;
       expect(ecqmTitleText).toBeInTheDocument();
       expect(ecqmTitleText).toHaveTextContent("ecqmTitle");
