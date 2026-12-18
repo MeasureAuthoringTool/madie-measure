@@ -1106,6 +1106,80 @@ describe("CodingComponent Tests", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("displays NOT_FOUND from a resolved expansion errorCode for a required binding", async () => {
+    mockStructureDefinition.binding.strength = "required";
+    mockGetValueSetExpansion.mockResolvedValue({
+      errorCode: "NOT_FOUND",
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
+    });
+
+    render(
+      <ApiContextProvider value={mockConfig}>
+        <ExecutionContextProvider
+          value={{
+            measureState: [{ model: Model.QICORE } as any, jest.fn()],
+            bundleState: [null, jest.fn()],
+            valueSetsState: [null, jest.fn()],
+            executionContextReady: true,
+            executing: false,
+            setExecuting: jest.fn(),
+            contextFailure: false,
+          }}
+        >
+          <CodingComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={null}
+            onChange={mockOnChange}
+          />
+        </ExecutionContextProvider>
+      </ApiContextProvider>
+    );
+
+    expect(
+      await screen.findByTestId("value-set-selector-test-label-helper-text")
+    ).toHaveTextContent(VALUE_SET_EXPANSION_ERROR_MESSAGES.NOT_FOUND);
+  });
+
+  it("displays the non-required binding message for a resolved expansion errorCode", async () => {
+    mockStructureDefinition.binding.strength = "example";
+    mockGetValueSetExpansion.mockResolvedValue({
+      errorCode: "TOO_COSTLY",
+      valueSetExpansion: JSON.stringify(mockBindingValueSet),
+    });
+
+    render(
+      <ApiContextProvider value={mockConfig}>
+        <ExecutionContextProvider
+          value={{
+            measureState: [{ model: Model.QICORE } as any, jest.fn()],
+            bundleState: [null, jest.fn()],
+            valueSetsState: [[mockMeasureValueSet], jest.fn()],
+            executionContextReady: true,
+            executing: false,
+            setExecuting: jest.fn(),
+            contextFailure: false,
+          }}
+        >
+          <CodingComponent
+            canEdit={true}
+            structureDefinition={mockStructureDefinition}
+            label="test-label"
+            value={null}
+            onChange={mockOnChange}
+          />
+        </ExecutionContextProvider>
+      </ApiContextProvider>
+    );
+
+    expect(
+      await screen.findByTestId("value-set-selector-test-label-helper-text")
+    ).toHaveTextContent(
+      VALUE_SET_EXPANSION_ERROR_MESSAGES.BINDING_NOT_REQUIRED
+    );
+  });
+
   it("test CodingComponent includePrev set to false", async () => {
     mockStructureDefinition = {
       binding: {
