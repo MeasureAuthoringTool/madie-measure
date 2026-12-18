@@ -112,7 +112,7 @@ const IncludeDraftCell = (info: DraftValueSetOverrideCellContext) => {
         input: {
           "aria-label": `Include Draft for ${name}`,
           "data-testid": `include-draft-switch-${identifier}`,
-        },
+        } as React.InputHTMLAttributes<HTMLInputElement>,
       }}
       data-testid={`include-draft-${identifier}`}
     />
