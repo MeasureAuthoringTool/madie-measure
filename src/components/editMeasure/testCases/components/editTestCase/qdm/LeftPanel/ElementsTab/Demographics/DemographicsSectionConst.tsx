@@ -52,9 +52,14 @@ export const getBirthDateElement = (
 export const getRaceDataElement = (
   value: string,
   raceValueSet,
-  existingElement: DataElement
+  existingElement: DataElement,
+  originalCode?: DataElementCode
 ): DataElement => {
-  const newCode: DataElementCode = getNewCode(raceValueSet.concepts, value);
+  const newCode: DataElementCode = getNewCode(
+    raceValueSet.concepts,
+    value,
+    originalCode
+  );
   const pcr: DataElement = existingElement
     ? new PatientCharacteristicRace(existingElement)
     : new PatientCharacteristicRace();
@@ -67,9 +72,14 @@ export const getRaceDataElement = (
 export const getGenderDataElement = (
   value: string,
   genderValueSet,
-  existingElement: DataElement
+  existingElement: DataElement,
+  originalCode?: DataElementCode
 ): DataElement => {
-  const newCode: DataElementCode = getNewCode(genderValueSet?.concepts, value);
+  const newCode: DataElementCode = getNewCode(
+    genderValueSet?.concepts,
+    value,
+    originalCode
+  );
   const pcs: DataElement = existingElement
     ? new PatientCharacteristicSex(existingElement)
     : new PatientCharacteristicSex();
@@ -82,11 +92,13 @@ export const getGenderDataElement = (
 export const getEthnicityDataElement = (
   value: string,
   ethnicityValueSet,
-  existingElement: DataElement
+  existingElement: DataElement,
+  originalCode?: DataElementCode
 ): DataElement => {
   const newCode: DataElementCode = getNewCode(
     ethnicityValueSet.concepts,
-    value
+    value,
+    originalCode
   );
   const pce: DataElement = existingElement
     ? new PatientCharacteristicEthnicity(existingElement)
@@ -103,18 +115,29 @@ export const getLivingStatusDataElement = (): DataElement => {
   return pce;
 };
 
-export const getNewCode = (options, selectedValue: string) => {
+export const getNewCode = (
+  options,
+  selectedValue: string,
+  originalCode?: DataElementCode
+): DataElementCode => {
   const found = options.find((option) => selectedValue === option.display);
+  const isOriginalCode =
+    found &&
+    originalCode?.code === found.code &&
+    originalCode?.system === found.system;
   const newCode: DataElementCode = {
     code: found?.code,
     system: found?.system,
-    version: found?.version,
+    version: isOriginalCode ? originalCode?.version : found?.version,
     display: found?.display,
   };
   return newCode;
 };
 
-export const getDataElementByStatus = (status: string, patient: QDMPatient) => {
+export const getDataElementByStatus = (
+  status: string,
+  patient?: QDMPatient
+) => {
   return patient?.dataElements?.find(
     (element) => element?.qdmStatus === status
   );

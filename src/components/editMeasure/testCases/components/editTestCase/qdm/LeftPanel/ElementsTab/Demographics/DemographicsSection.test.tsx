@@ -14,6 +14,7 @@ import {
   QDMPatient,
   PatientCharacteristicEthnicity,
   PatientCharacteristicExpired,
+  PatientCharacteristicBirthdate,
   DataElementCode,
   PatientCharacteristicRace,
   PatientCharacteristicSex,
@@ -41,6 +42,9 @@ const mockFormik: FormikContextType<any> = {
   values: {
     json: JSON.stringify(testCaseJson),
   },
+  initialValues: {
+    json: JSON.stringify(testCaseJson),
+  },
   setFieldValue: jest.fn(),
 };
 const mockUseQdmPatientDispatch = jest.fn();
@@ -59,6 +63,9 @@ describe("DemographicsSection", () => {
   beforeEach(() => {
     mockUseQdmPatientDispatch.mockClear();
     handleWarnings.mockClear();
+    mockFormik.initialValues = {
+      json: JSON.stringify(testCaseJson),
+    };
 
     (useQdmPatient as jest.Mock).mockImplementation(() => ({
       state: { patient: emptyPatient },
@@ -109,6 +116,76 @@ describe("DemographicsSection", () => {
         payload: expect.anything(),
       });
     });
+  });
+
+  it("restores the original birth date value when the input is changed back", () => {
+    const originalBirthdate = "2023-01-31T19:16:21.063+00:00";
+    const qdmPatient = new QDMPatient();
+    qdmPatient.birthDatetime = originalBirthdate;
+    const birthdateElement = new PatientCharacteristicBirthdate();
+    birthdateElement.birthDatetime = originalBirthdate;
+    qdmPatient.dataElements.push(birthdateElement);
+    mockFormik.initialValues = {
+      json: JSON.stringify(qdmPatient),
+    };
+    (useQdmPatient as jest.Mock).mockImplementation(() => ({
+      state: { patient: qdmPatient },
+      dispatch: mockUseQdmPatientDispatch,
+    }));
+    renderDemographicsSection();
+
+    const birthdateInput = screen.getByRole("textbox", {
+      name: "Date of Birth",
+    });
+    fireEvent.change(birthdateInput, {
+      target: { value: "08/02/2023 11:00 AM" },
+    });
+    fireEvent.change(birthdateInput, {
+      target: { value: "01/31/2023 07:16 PM" },
+    });
+
+    const restoredBirthdateAction =
+      mockUseQdmPatientDispatch.mock.calls.at(-1)[0];
+    expect(restoredBirthdateAction.type).toBe(
+      PatientActionType.SET_BIRTHDATETIME
+    );
+    expect(JSON.stringify(restoredBirthdateAction.payload)).toBe(
+      JSON.stringify(originalBirthdate)
+    );
+
+    const restoredBirthdateElementAction =
+      mockUseQdmPatientDispatch.mock.calls.at(-2)[0];
+    expect(restoredBirthdateElementAction.type).toBe(
+      PatientActionType.MODIFY_DATA_ELEMENT
+    );
+    expect(
+      JSON.stringify(restoredBirthdateElementAction.payload.birthDatetime)
+    ).toBe(JSON.stringify(originalBirthdate));
+  });
+
+  it("adds a birth date when the initial test case has no birth date", () => {
+    const qdmPatient = new QDMPatient();
+    mockFormik.initialValues = {
+      json: JSON.stringify(qdmPatient),
+    };
+    (useQdmPatient as jest.Mock).mockImplementation(() => ({
+      state: { patient: qdmPatient },
+      dispatch: mockUseQdmPatientDispatch,
+    }));
+    renderDemographicsSection();
+
+    const birthdateInput = screen.getByRole("textbox", {
+      name: "Date of Birth",
+    });
+    fireEvent.change(birthdateInput, {
+      target: { value: "08/02/2023 11:00 AM" },
+    });
+
+    expect(mockUseQdmPatientDispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: PatientActionType.ADD_DATA_ELEMENT,
+      })
+    );
   });
 
   it("Should render in readOnly mdoe", async () => {
@@ -254,6 +331,51 @@ describe("DemographicsSection", () => {
     expect(screen.getByTestId("demographics-race-tooltip")).toHaveAttribute(
       "aria-label",
       "Code System Version: 1.2"
+    );
+  });
+
+  it("preserves the original code version when restoring the original Race", () => {
+    const qdmPatient = new QDMPatient();
+    const raceElement = new PatientCharacteristicRace();
+    raceElement.dataElementCodes = [
+      {
+        code: "2106-3",
+        display: "White",
+        version: "1.3",
+        system: "2.16.840.1.113883.6.238",
+      },
+    ];
+    qdmPatient.dataElements.push(raceElement);
+    mockFormik.initialValues = {
+      json: JSON.stringify(qdmPatient),
+    };
+    (useQdmPatient as jest.Mock).mockImplementation(() => ({
+      state: { patient: qdmPatient },
+      dispatch: mockUseQdmPatientDispatch,
+    }));
+    renderDemographicsSection();
+
+    const raceSelector = screen.getByRole("combobox", { name: "Race" });
+    userEvent.click(raceSelector);
+    const options = screen.getAllByRole("option");
+    userEvent.click(options[2]);
+
+    userEvent.click(raceSelector);
+    const restoredOptions = screen.getAllByRole("option");
+    userEvent.click(restoredOptions[3]);
+
+    expect(mockUseQdmPatientDispatch).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          dataElementCodes: [
+            expect.objectContaining({
+              code: "2106-3",
+              system: "2.16.840.1.113883.6.238",
+              version: "1.3",
+            }),
+          ],
+        }),
+      })
     );
   });
 
