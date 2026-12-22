@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import ElementSection from "../../../../../common/UIOnlyModelAgnostic/ElementSection";
 import { Select } from "@madie/madie-design-system/dist/react";
 import FormControl from "@mui/material/FormControl";
-import { DataElement, ValueSet } from "cqm-models";
-import DateTimeInput from "../../../../../QDM/dateTimeInput/DateTimeInput";
+import { DataElement, QDMPatient, ValueSet } from "cqm-models";
+import { useFormikContext } from "formik";
+import DateTimeInput, {
+  toDayJS,
+} from "../../../../../QDM/dateTimeInput/DateTimeInput";
 import dayjs from "dayjs";
 import "./DemographicsSection.scss";
 import utc from "dayjs/plugin/utc";
@@ -62,6 +65,19 @@ const DemographicsSection = ({ handleTestCaseWarnings, canEdit }) => {
   dayjs.utc().format(); // utc format
   const { state, dispatch } = useQdmPatient();
   const { patient } = state;
+  const formik = useFormikContext<{ json?: string }>();
+  const originalPatient = useMemo(() => {
+    const initialJson = formik.initialValues?.json;
+    return initialJson ? new QDMPatient(JSON.parse(initialJson)) : undefined;
+  }, [formik.initialValues?.json]);
+  const originalRaceCode = getDataElementByStatus("race", originalPatient)
+    ?.dataElementCodes?.[0];
+  const originalGenderCode = getDataElementByStatus("gender", originalPatient)
+    ?.dataElementCodes?.[0];
+  const originalEthnicityCode = getDataElementByStatus(
+    "ethnicity",
+    originalPatient
+  )?.dataElementCodes?.[0];
   // Access cqmMeasure from QdmExecutionContext
   const { cqmMeasureState, executionContextReady } = useQdmExecutionContext();
   const [cqmMeasure] = cqmMeasureState;
@@ -210,7 +226,8 @@ const DemographicsSection = ({ handleTestCaseWarnings, canEdit }) => {
     const newRaceDataElement: DataElement = getRaceDataElement(
       code,
       raceValueSet,
-      existingElement
+      existingElement,
+      originalRaceCode
     );
     setRaceDataElement(newRaceDataElement);
     dispatch({
@@ -240,7 +257,8 @@ const DemographicsSection = ({ handleTestCaseWarnings, canEdit }) => {
     const newGenderDataElement: DataElement = getGenderDataElement(
       code,
       genderValueSet,
-      existingElement
+      existingElement,
+      originalGenderCode
     );
     setGenderDataElement(newGenderDataElement);
     dispatch({
@@ -270,7 +288,8 @@ const DemographicsSection = ({ handleTestCaseWarnings, canEdit }) => {
     const newEthnicityDataElement: DataElement = getEthnicityDataElement(
       code,
       ethnicityValueSet,
-      existingElement
+      existingElement,
+      originalEthnicityCode
     );
     setEthnicityDataElement(newEthnicityDataElement);
     dispatch({
@@ -303,17 +322,47 @@ const DemographicsSection = ({ handleTestCaseWarnings, canEdit }) => {
   };
 
   const handleDateTimeChange = (val) => {
-    const formatted = dayjs.utc(val).format();
     const existingElement = getDataElementByStatus("birthdate", patient);
-    const newTimeElement = getBirthDateElement(formatted, existingElement);
-    if (val) {
+    const originalBirthdateElement = getDataElementByStatus(
+      "birthdate",
+      originalPatient
+    );
+    const originalBirthdate = originalPatient?.birthDatetime;
+    const originalBirthdateWasEmpty =
+      !!originalPatient &&
+      !val &&
+      (originalBirthdate === null || originalBirthdate === undefined) &&
+      !originalBirthdateElement;
+    const restoresOriginalBirthdate =
+      originalBirthdateWasEmpty ||
+      (!!val &&
+        !!originalBirthdate &&
+        toDayJS(val).isSame(toDayJS(originalBirthdate), "minute"));
+
+    if (restoresOriginalBirthdate) {
+      if (originalBirthdateElement) {
+        dispatch({
+          type: existingElement
+            ? PatientActionType.MODIFY_DATA_ELEMENT
+            : PatientActionType.ADD_DATA_ELEMENT,
+          payload: originalBirthdateElement,
+        });
+      } else if (existingElement) {
+        dispatch({
+          type: PatientActionType.REMOVE_DATA_ELEMENT,
+          payload: existingElement,
+        });
+      }
+    } else if (val) {
+      const formatted = dayjs.utc(val).format();
+      const newTimeElement = getBirthDateElement(formatted, existingElement);
       dispatch({
         type: existingElement
           ? PatientActionType.MODIFY_DATA_ELEMENT
           : PatientActionType.ADD_DATA_ELEMENT,
         payload: newTimeElement,
       });
-    } else {
+    } else if (existingElement) {
       dispatch({
         type: PatientActionType.REMOVE_DATA_ELEMENT,
         payload: existingElement,
@@ -321,7 +370,7 @@ const DemographicsSection = ({ handleTestCaseWarnings, canEdit }) => {
     }
     dispatch({
       type: PatientActionType.SET_BIRTHDATETIME,
-      payload: val,
+      payload: restoresOriginalBirthdate ? originalBirthdate : val,
     });
   };
 
