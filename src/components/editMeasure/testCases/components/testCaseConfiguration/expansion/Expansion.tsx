@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Button,
   RadioButton,
@@ -7,7 +7,11 @@ import {
   Select,
 } from "@madie/madie-design-system/dist/react";
 import { useFormik } from "formik";
-import { ManifestExpansion, Measure } from "@madie/madie-models";
+import {
+  DraftValueSetOverride,
+  ManifestExpansion,
+  Measure,
+} from "@madie/madie-models";
 import {
   measureStore,
   checkUserCanEdit,
@@ -19,6 +23,13 @@ import "../testCaseConfiguration.scss";
 import { MenuItem, Typography } from "@mui/material";
 import * as Yup from "yup";
 import useFormikResetOnEvent from "../../../../../common/useFormikResetOnEvent";
+import DraftValueSetOverridesTable from "./DraftValueSetOverridesTable";
+import {
+  buildDraftValueSetOverrideRows,
+  buildOverridesToSave,
+  getOverriddenIdentifiers,
+  getValueSetsFromCql,
+} from "./DraftValueSetOverrideUtil";
 
 // The Expansion component now displays the manifest 'title' in the dropdown and as the selected value, but stores the 'id' in DB.
 const Expansion = () => {
@@ -37,6 +48,11 @@ const Expansion = () => {
   const [toastOpen, setToastOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>("");
   const [toastType, setToastType] = useState<string>("");
+
+  const [savedOverrides, setSavedOverrides] = useState<DraftValueSetOverride[]>(
+    []
+  );
+  const [loadingOverrides, setLoadingOverrides] = useState<boolean>(false);
 
   useEffect(() => {
     const subscription = measureStore.subscribe(setMeasure);
@@ -67,6 +83,7 @@ const Expansion = () => {
         !!measure?.testCaseConfiguration?.manifestExpansion?.id,
       manifestExpansionId:
         measure?.testCaseConfiguration?.manifestExpansion?.id || "",
+      includeDraftIdentifiers: getOverriddenIdentifiers(savedOverrides),
     },
     validationSchema: Yup.object().shape({
       manifestExpansionId: Yup.string().when("isManifestExpansion", {
@@ -79,6 +96,43 @@ const Expansion = () => {
   });
   useFormikResetOnEvent(formik);
   const { resetForm } = formik;
+
+  const cqlValueSets = useMemo(
+    () =>
+      formik.values.isManifestExpansion
+        ? getValueSetsFromCql(measure?.cql)
+        : [],
+    [measure?.cql, formik.values.isManifestExpansion]
+  );
+
+  const valueSetRows = useMemo(
+    () => buildDraftValueSetOverrideRows(cqlValueSets, savedOverrides),
+    [cqlValueSets, savedOverrides]
+  );
+
+  const manifestSelected =
+    formik.values.isManifestExpansion === true &&
+    !!formik.values.manifestExpansionId;
+
+  const handleToggleIncludeDraft = useCallback(
+    (identifier: string, includeDraft: boolean) => {
+      formik.setFieldValue(
+        "includeDraftIdentifiers",
+        (includeDraft
+          ? [
+              ...formik.values.includeDraftIdentifiers.filter(
+                (included) => included !== identifier
+              ),
+              identifier,
+            ]
+          : formik.values.includeDraftIdentifiers.filter(
+              (included) => included !== identifier
+            )
+        ).sort()
+      );
+    },
+    [formik.values.includeDraftIdentifiers, formik.setFieldValue]
+  );
 
   const handleSubmit = async (values) => {
     let updatedMeasure: Measure;
@@ -110,7 +164,10 @@ const Expansion = () => {
         updatedMeasure?.testCaseConfiguration,
         updatedMeasure.id
       )
-      .then(() => {
+      .then(async () => {
+        if (values?.isManifestExpansion) {
+          await saveDraftValueSetOverrides(values.includeDraftIdentifiers);
+        }
         handleToast("success", "Expansion details Updated Successfully", true);
         // updating measure will propagate update state site wide.
         updateMeasure(updatedMeasure);
@@ -120,10 +177,20 @@ const Expansion = () => {
         handleToast(
           "danger",
           "Error updating Expansion details: " +
-            err?.response?.data?.message?.toString(),
+            (err?.response?.data?.message?.toString() ?? err?.message),
           true
         );
       });
+  };
+
+  const saveDraftValueSetOverrides = async (includedIdentifiers: string[]) => {
+    const overrides = buildOverridesToSave(valueSetRows, includedIdentifiers);
+    const updatedOverrides =
+      await measureServiceApi.updateDraftValueSetOverrides(
+        measure.id,
+        overrides
+      );
+    setSavedOverrides(updatedOverrides ?? []);
   };
 
   useEffect(() => {
@@ -160,6 +227,39 @@ const Expansion = () => {
       resetForm();
     }
   }, [formik.values.isManifestExpansion]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (formik.values.isManifestExpansion === true && measure?.id) {
+      setLoadingOverrides(true);
+      measureServiceApi
+        .getDraftValueSetOverrides(measure.id)
+        .then((overrides) => {
+          if (!cancelled) {
+            setSavedOverrides(overrides ?? []);
+          }
+        })
+        .catch((error) => {
+          if (!cancelled) {
+            setSavedOverrides([]);
+            handleToast(
+              "danger",
+              "Error fetching draft value set overrides : " +
+                (error?.message ?? ""),
+              true
+            );
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoadingOverrides(false);
+          }
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [measure?.id, formik.values.isManifestExpansion]);
 
   return (
     <form
@@ -244,6 +344,15 @@ const Expansion = () => {
           </div>
         )}
       </div>
+      {manifestSelected && (
+        <DraftValueSetOverridesTable
+          valueSets={valueSetRows}
+          includedIdentifiers={formik.values.includeDraftIdentifiers}
+          onToggleIncludeDraft={handleToggleIncludeDraft}
+          canEdit={canEdit}
+          loading={loadingOverrides}
+        />
+      )}
       <div className="form-actions">
         <Button
           variant="outline"

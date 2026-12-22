@@ -281,6 +281,10 @@ declare module "@madie/madie-util" {
     getDraftValueSetOverrides(
       measureId: string
     ): Promise<DraftValueSetOverride[]>;
+    updateDraftValueSetOverrides(
+      measureId: string,
+      draftValueSetOverrides: DraftValueSetOverride[]
+    ): Promise<DraftValueSetOverride[]>;
     fetchMeasureBundle(measure: Measure, bundleType?: string): Promise<Bundle>;
     getMeasuresByMeasureSetId(
       measureSetId: string,
