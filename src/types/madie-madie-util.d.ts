@@ -203,6 +203,12 @@ declare module "@madie/madie-util" {
     includeDraft?: boolean;
   };
 
+  export type ValueSetExpansionParams = {
+    oid?: string;
+    url?: string;
+    includeDraft?: boolean;
+  };
+
   export class TerminologyServiceApi {
     constructor(baseUrl: string, getAccessToken: () => string);
     checkLogin(): Promise<Boolean>;
@@ -212,6 +218,10 @@ declare module "@madie/madie-util" {
       manifestExpansion?: ManifestExpansion,
       draftValueSetOverrides?: DraftValueSetOverride[]
     ): Promise<FhirValueSet[]>;
+    getValueSetExpansion(
+      valueSetParams: ValueSetExpansionParams,
+      manifestExpansion?: ManifestExpansion
+    ): Promise<FhirValueSet>;
     getValueSetsExpansionForBundle(
       measureBundle: Bundle,
       manifestExpansion?: ManifestExpansion,

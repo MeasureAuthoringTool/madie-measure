@@ -110,6 +110,41 @@ const Expansion = () => {
     [cqlValueSets, savedOverrides]
   );
 
+  const selectedManifest = useMemo(
+    () =>
+      manifestOptions?.find(
+        (manifestOption) =>
+          manifestOption.id === formik.values.manifestExpansionId
+      ),
+    [manifestOptions, formik.values.manifestExpansionId]
+  );
+
+  const savedManifestExpansion =
+    measure?.testCaseConfiguration?.manifestExpansion;
+
+  const selectedManifestExpansion = useMemo<ManifestExpansion>(() => {
+    const manifestExpansionId = formik.values.manifestExpansionId;
+    if (!manifestExpansionId) {
+      return undefined;
+    }
+    if (selectedManifest?.id === manifestExpansionId) {
+      return {
+        fullUrl: selectedManifest.fullUrl,
+        id: selectedManifest.id,
+      };
+    }
+    return savedManifestExpansion?.id === manifestExpansionId
+      ? {
+          fullUrl: savedManifestExpansion.fullUrl,
+          id: savedManifestExpansion.id,
+        }
+      : undefined;
+  }, [
+    selectedManifest,
+    savedManifestExpansion,
+    formik.values.manifestExpansionId,
+  ]);
+
   const manifestSelected =
     formik.values.isManifestExpansion === true &&
     !!formik.values.manifestExpansionId;
@@ -137,9 +172,6 @@ const Expansion = () => {
   const handleSubmit = async (values) => {
     let updatedMeasure: Measure;
     if (values?.isManifestExpansion) {
-      const selectedManifest = manifestOptions.find(
-        (manifestOption) => manifestOption.id === values.manifestExpansionId
-      );
       updatedMeasure = {
         ...measure,
         testCaseConfiguration: {
@@ -351,6 +383,7 @@ const Expansion = () => {
           onToggleIncludeDraft={handleToggleIncludeDraft}
           canEdit={canEdit}
           loading={loadingOverrides}
+          manifestExpansion={selectedManifestExpansion}
         />
       )}
       <div className="form-actions">

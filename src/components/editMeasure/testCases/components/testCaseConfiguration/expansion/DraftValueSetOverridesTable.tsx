@@ -10,13 +10,15 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import { Pagination } from "@madie/madie-design-system/dist/react";
+import { Button, Pagination } from "@madie/madie-design-system/dist/react";
 import { Switch, Tooltip } from "@mui/material";
 import WarningIcon from "@mui/icons-material/Warning";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import { ManifestExpansion } from "@madie/madie-models";
 import { DraftValueSetOverrideRow } from "./DraftValueSetOverrideUtil";
+import ViewExpansionDialog from "./ViewExpansionDialog";
 import "../../testCaseLanding/common/TestCase.scss";
 import "./DraftValueSetOverridesTable.scss";
 
@@ -31,6 +33,7 @@ interface DraftValueSetOverridesTableMeta {
   included: Set<string>;
   canEdit: boolean;
   onToggleIncludeDraft: (identifier: string, includeDraft: boolean) => void;
+  onViewExpansion: (valueSet: DraftValueSetOverrideRow) => void;
 }
 
 type DraftValueSetOverrideCellContext = CellContext<
@@ -119,12 +122,30 @@ const IncludeDraftCell = (info: DraftValueSetOverrideCellContext) => {
   );
 };
 
+const ViewExpansionCell = (info: DraftValueSetOverrideCellContext) => {
+  const valueSet = info.row.original;
+  const { onViewExpansion } = getTableMeta(info);
+  return (
+    <Button
+      variant="outline-filled"
+      aria-label={`View expansion for ${valueSet.name}`}
+      data-testid={`view-expansion-${valueSet.identifier}`}
+      onClick={() => onViewExpansion(valueSet)}
+      role="button"
+      tabIndex={0}
+    >
+      View
+    </Button>
+  );
+};
+
 interface DraftValueSetOverridesTableProps {
   valueSets: DraftValueSetOverrideRow[];
   includedIdentifiers: string[];
   onToggleIncludeDraft: (identifier: string, includeDraft: boolean) => void;
   canEdit: boolean;
   loading?: boolean;
+  manifestExpansion?: ManifestExpansion;
 }
 
 const DraftValueSetOverridesTable = ({
@@ -133,8 +154,11 @@ const DraftValueSetOverridesTable = ({
   onToggleIncludeDraft,
   canEdit,
   loading = false,
+  manifestExpansion,
 }: DraftValueSetOverridesTableProps) => {
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [valueSetToView, setValueSetToView] =
+    useState<DraftValueSetOverrideRow>(null);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: DEFAULT_PAGE_SIZE,
@@ -169,6 +193,12 @@ const DraftValueSetOverridesTable = ({
         sortDescFirst: false,
         cell: IncludeDraftCell,
       },
+      {
+        id: "viewExpansion",
+        header: "View Expansion",
+        enableSorting: false,
+        cell: ViewExpansionCell,
+      },
     ],
     [included]
   );
@@ -190,6 +220,7 @@ const DraftValueSetOverridesTable = ({
       included,
       canEdit,
       onToggleIncludeDraft,
+      onViewExpansion: setValueSetToView,
     } as unknown as Record<string, unknown>,
   });
 
@@ -234,49 +265,51 @@ const DraftValueSetOverridesTable = ({
                         key={header.id}
                         scope="col"
                         onClick={header.column.getToggleSortingHandler()}
-                        className="header-cell mm:p-3 mm:text-left mm:text-sm mm:font-bold"
+                        className={`header-cell mm:p-3 mm:text-left mm:text-sm mm:font-bold${
+                          header.column.getCanSort()
+                            ? ""
+                            : " header-cell-static"
+                        }`}
                         aria-sort={
-                          ({
-                            asc: "ascending",
-                            desc: "descending",
-                          }[header.column.getIsSorted() as string] ??
-                            "none") as React.AriaAttributes["aria-sort"]
+                          header.column.getCanSort()
+                            ? (({
+                                asc: "ascending",
+                                desc: "descending",
+                              }[header.column.getIsSorted() as string] ??
+                                "none") as React.AriaAttributes["aria-sort"])
+                            : undefined
                         }
                       >
-                        {header.isPlaceholder ? null : (
+                        {header.isPlaceholder ? null : !header.column.getCanSort() ? (
+                          flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )
+                        ) : (
                           <button
                             type="button"
                             data-testid={`sort-by-${header.id}`}
-                            className={
-                              header.column.getCanSort()
-                                ? "cursor-pointer select-none header-button"
-                                : "header-button"
-                            }
+                            className="cursor-pointer select-none header-button"
                             title={
-                              header.column.getCanSort()
-                                ? header.column.getNextSortingOrder() === "asc"
-                                  ? "Sort ascending"
-                                  : header.column.getNextSortingOrder() ===
-                                    "desc"
-                                  ? "Sort descending"
-                                  : "Clear sort"
-                                : undefined
+                              header.column.getNextSortingOrder() === "asc"
+                                ? "Sort ascending"
+                                : header.column.getNextSortingOrder() === "desc"
+                                ? "Sort descending"
+                                : "Clear sort"
                             }
                           >
                             {flexRender(
                               header.column.columnDef.header,
                               header.getContext()
                             )}
-                            {header.column.getCanSort() && (
-                              <span className="arrowDisplay">
-                                {{
-                                  asc: <KeyboardArrowUpIcon />,
-                                  desc: <KeyboardArrowDownIcon />,
-                                }[header.column.getIsSorted() as string] ?? (
-                                  <UnfoldMoreIcon />
-                                )}
-                              </span>
-                            )}
+                            <span className="arrowDisplay">
+                              {{
+                                asc: <KeyboardArrowUpIcon />,
+                                desc: <KeyboardArrowDownIcon />,
+                              }[header.column.getIsSorted() as string] ?? (
+                                <UnfoldMoreIcon />
+                              )}
+                            </span>
                           </button>
                         )}
                       </th>
@@ -335,6 +368,13 @@ const DraftValueSetOverridesTable = ({
         shape="rounded"
         hideNextButton={pagination.pageIndex + 1 >= totalPages}
         hidePrevButton={pagination.pageIndex === 0}
+      />
+      <ViewExpansionDialog
+        open={!!valueSetToView}
+        valueSet={valueSetToView}
+        includeDraft={included.has(valueSetToView?.identifier)}
+        manifestExpansion={manifestExpansion}
+        onClose={() => setValueSetToView(null)}
       />
     </div>
   );

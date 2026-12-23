@@ -85,11 +85,24 @@ jest.mock("../../../../../../api/axios-instance");
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 const mockGetManifestList = jest.fn();
+const mockGetValueSetExpansion = jest.fn();
+
+jest.mock("@madie/madie-editor", () => ({
+  MadieJsonEditor: ({ value }) => (
+    <textarea
+      data-testid="value-set-expansion-editor"
+      readOnly
+      value={value}
+      onChange={() => undefined}
+    />
+  ),
+}));
 
 jest.mock("@madie/madie-util", () => ({
   useMeasureServiceApi: jest.fn(() => mockMeasureServiceApi),
   useTerminologyServiceApi: jest.fn(() => ({
     getManifestList: (...args) => mockGetManifestList(...args),
+    getValueSetExpansion: (...args) => mockGetValueSetExpansion(...args),
   })),
   measureStore: {
     updateMeasure: jest.fn((measure) => measure),
@@ -664,6 +677,162 @@ describe("Expansion component - Draft Value Set Overrides table", () => {
     ).toHaveTextContent(
       "Error fetching draft value set overrides : Unable to fetch draft value set overrides for measure m1234"
     );
+  });
+
+  it("shows the expansion for a value set in a read only dialog", async () => {
+    const expansion = {
+      resourceType: "ValueSet",
+      id: firstValueSetOid,
+      expansion: { contains: [{ code: "1", display: "Without draft" }] },
+    };
+    mockGetValueSetExpansion.mockResolvedValue(expansion);
+    renderExpansionComponent();
+
+    userEvent.click(
+      await screen.findByTestId(`view-expansion-${firstValueSetOid}`)
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByTestId("view-value-set-expansion-url-input")
+    ).toHaveValue(`http://cts.nlm.nih.gov/fhir/ValueSet/${firstValueSetOid}`);
+    expect(
+      within(dialog).getByTestId("view-value-set-expansion-url-input")
+    ).toHaveAttribute("readonly");
+    await waitFor(() =>
+      expect(
+        within(dialog).getByTestId("value-set-expansion-editor")
+      ).toHaveValue(JSON.stringify(expansion, null, 2))
+    );
+    expect(
+      within(dialog).getByTestId("view-value-set-expansion-close-button")
+    ).toHaveTextContent("Close");
+    expect(within(dialog).queryByText("Save")).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByText("Discard Changes")
+    ).not.toBeInTheDocument();
+    expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+      { oid: firstValueSetOid, url: null, includeDraft: false },
+      {
+        fullUrl: mockManifestList[0].fullUrl,
+        id: mockManifestList[0].id,
+      }
+    );
+  });
+
+  it("expands against the saved manifest before the manifest list arrives", async () => {
+    // getManifestList never settles, so the dropdown options stay empty while the
+    // table is already rendered from the manifest saved on the measure
+    mockGetManifestList.mockReturnValue(new Promise(() => undefined));
+    mockGetValueSetExpansion.mockResolvedValue({ resourceType: "ValueSet" });
+    renderExpansionComponent();
+
+    userEvent.click(
+      await screen.findByTestId(`view-expansion-${firstValueSetOid}`)
+    );
+
+    await waitFor(() =>
+      expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+        { oid: firstValueSetOid, url: null, includeDraft: false },
+        measureWithTestCaseConfiguration.testCaseConfiguration.manifestExpansion
+      )
+    );
+  });
+
+  it("expands against the saved manifest when the manifest list cannot be fetched", async () => {
+    mockGetManifestList.mockRejectedValue({
+      response: { data: { message: "VSAC is down" } },
+    });
+    mockGetValueSetExpansion.mockResolvedValue({ resourceType: "ValueSet" });
+    renderExpansionComponent();
+
+    userEvent.click(
+      await screen.findByTestId(`view-expansion-${firstValueSetOid}`)
+    );
+
+    await waitFor(() =>
+      expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+        { oid: firstValueSetOid, url: null, includeDraft: false },
+        measureWithTestCaseConfiguration.testCaseConfiguration.manifestExpansion
+      )
+    );
+  });
+
+  it("updates the open dialog when the Include Draft toggle is changed", async () => {
+    const withoutDraft = { resourceType: "ValueSet", withDraft: false };
+    const withDraft = { resourceType: "ValueSet", withDraft: true };
+    mockGetValueSetExpansion.mockResolvedValue(withoutDraft);
+    renderExpansionComponent();
+
+    userEvent.click(
+      await screen.findByTestId(`view-expansion-${firstValueSetOid}`)
+    );
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() =>
+      expect(
+        within(dialog).getByTestId("value-set-expansion-editor")
+      ).toHaveValue(JSON.stringify(withoutDraft, null, 2))
+    );
+
+    mockGetValueSetExpansion.mockResolvedValue(withDraft);
+    userEvent.click(
+      screen.getByTestId(`include-draft-switch-${firstValueSetOid}`),
+      undefined,
+      { skipPointerEventsCheck: true }
+    );
+
+    await waitFor(() =>
+      expect(mockGetValueSetExpansion).toHaveBeenLastCalledWith(
+        { oid: firstValueSetOid, url: null, includeDraft: true },
+        {
+          fullUrl: mockManifestList[0].fullUrl,
+          id: mockManifestList[0].id,
+        }
+      )
+    );
+    await waitFor(() =>
+      expect(
+        within(dialog).getByTestId("value-set-expansion-editor")
+      ).toHaveValue(JSON.stringify(withDraft, null, 2))
+    );
+  });
+
+  it("leaves the stored overrides alone when the dialog is closed", async () => {
+    mockGetValueSetExpansion.mockResolvedValue({ resourceType: "ValueSet" });
+    renderExpansionComponent();
+
+    userEvent.click(
+      await screen.findByTestId(`view-expansion-${firstValueSetOid}`)
+    );
+    userEvent.click(
+      await screen.findByTestId("view-value-set-expansion-close-button")
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(
+      mockMeasureServiceApi.updateDraftValueSetOverrides
+    ).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId(`include-draft-switch-${firstValueSetOid}`)
+    ).not.toBeChecked();
+  });
+
+  it("reports in the dialog when the expansion cannot be retrieved", async () => {
+    mockGetValueSetExpansion.mockRejectedValue(
+      new Error("Value Set could not be expanded")
+    );
+    renderExpansionComponent();
+
+    userEvent.click(
+      await screen.findByTestId(`view-expansion-${firstValueSetOid}`)
+    );
+
+    expect(
+      await screen.findByTestId("view-value-set-expansion-status")
+    ).toHaveTextContent("Value Set could not be expanded");
   });
 
   it("toasts when the overrides cannot be saved", async () => {
