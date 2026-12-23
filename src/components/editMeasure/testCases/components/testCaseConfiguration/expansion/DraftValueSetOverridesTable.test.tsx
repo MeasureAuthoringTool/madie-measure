@@ -1,11 +1,35 @@
 import * as React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useTerminologyServiceApi } from "@madie/madie-util";
 import DraftValueSetOverridesTable, {
   NOT_IN_CQL_MESSAGE,
   NOT_IN_CQL_TOOLTIP,
 } from "./DraftValueSetOverridesTable";
 import { DraftValueSetOverrideRow } from "./DraftValueSetOverrideUtil";
+
+jest.mock("@madie/madie-editor", () => ({
+  MadieJsonEditor: ({ value }) => (
+    <textarea
+      data-testid="value-set-expansion-editor"
+      readOnly
+      value={value}
+      onChange={() => undefined}
+    />
+  ),
+}));
+
+const manifestExpansion = {
+  fullUrl: "https://cts.nlm.nih.gov/fhir/Library/mu2-update-2012-10-25",
+  id: "mu2-update-2012-10-25",
+};
+
+const mockGetValueSetExpansion = jest
+  .fn()
+  .mockResolvedValue({ resourceType: "ValueSet" });
+(useTerminologyServiceApi as unknown as jest.Mock).mockImplementation(() => ({
+  getValueSetExpansion: mockGetValueSetExpansion,
+}));
 
 const buildRow = (
   index: number,
@@ -36,6 +60,7 @@ const renderTable = (
       includedIdentifiers={[]}
       onToggleIncludeDraft={onToggleIncludeDraft}
       canEdit={true}
+      manifestExpansion={manifestExpansion}
       {...props}
     />
   );
@@ -59,6 +84,9 @@ describe("DraftValueSetOverridesTable", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("columnheader", { name: /Include Draft/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "View Expansion" })
     ).toBeInTheDocument();
   });
 
@@ -200,6 +228,118 @@ describe("DraftValueSetOverridesTable", () => {
 
     userEvent.click(screen.getByTestId("sort-by-includeDraft"));
     expect(getRowNames()[0]).toEqual("Value Set 03");
+  });
+
+  describe("view expansion", () => {
+    beforeEach(() => {
+      mockGetValueSetExpansion.mockClear();
+    });
+
+    it("opens a read only expansion dialog for the selected value set", async () => {
+      renderTable();
+
+      const viewButton = screen.getByRole("button", {
+        name: "View expansion for Value Set 02",
+      });
+      expect(viewButton).toHaveTextContent("View");
+      userEvent.click(viewButton);
+
+      expect(
+        await screen.findByTestId("view-value-set-expansion-url-input")
+      ).toHaveValue("http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.2");
+      expect(
+        screen.getByTestId("view-value-set-expansion-close-button")
+      ).toHaveTextContent("Close");
+      expect(screen.queryByText("Discard Changes")).not.toBeInTheDocument();
+      expect(screen.queryByText("Save")).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+          { oid: "2.16.840.1.2", url: null, includeDraft: false },
+          manifestExpansion
+        )
+      );
+    });
+
+    it("requests the expansion with draft content for an included value set", async () => {
+      renderTable({ includedIdentifiers: ["2.16.840.1.1"] });
+
+      userEvent.click(screen.getByTestId("view-expansion-2.16.840.1.1"));
+
+      await waitFor(() =>
+        expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+          { oid: "2.16.840.1.1", url: null, includeDraft: true },
+          manifestExpansion
+        )
+      );
+    });
+
+    it("refetches the expansion when Include Draft changes while the dialog is open", async () => {
+      const { rerender } = renderTable();
+
+      userEvent.click(screen.getByTestId("view-expansion-2.16.840.1.1"));
+      await waitFor(() =>
+        expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+          { oid: "2.16.840.1.1", url: null, includeDraft: false },
+          manifestExpansion
+        )
+      );
+
+      rerender(
+        <DraftValueSetOverridesTable
+          valueSets={buildRows(3)}
+          includedIdentifiers={["2.16.840.1.1"]}
+          onToggleIncludeDraft={jest.fn()}
+          canEdit={true}
+          manifestExpansion={manifestExpansion}
+        />
+      );
+
+      await waitFor(() =>
+        expect(mockGetValueSetExpansion).toHaveBeenCalledWith(
+          { oid: "2.16.840.1.1", url: null, includeDraft: true },
+          manifestExpansion
+        )
+      );
+      expect(
+        screen.getByTestId("view-value-set-expansion-url-input")
+      ).toBeInTheDocument();
+    });
+
+    it("closes the dialog when Close is selected", async () => {
+      renderTable();
+
+      userEvent.click(screen.getByTestId("view-expansion-2.16.840.1.1"));
+      userEvent.click(
+        await screen.findByTestId("view-value-set-expansion-close-button")
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId("view-value-set-expansion-url-input")
+        ).not.toBeInTheDocument()
+      );
+    });
+
+    it("lets a user without edit rights view the expansion", async () => {
+      renderTable({ canEdit: false });
+
+      const viewButton = screen.getByTestId("view-expansion-2.16.840.1.1");
+      expect(viewButton).toBeEnabled();
+      userEvent.click(viewButton);
+
+      expect(
+        await screen.findByTestId("view-value-set-expansion-url-input")
+      ).toBeInTheDocument();
+    });
+
+    it("does not request an expansion until a value set is selected", () => {
+      renderTable();
+
+      expect(mockGetValueSetExpansion).not.toHaveBeenCalled();
+      expect(
+        screen.queryByTestId("view-value-set-expansion-url-input")
+      ).not.toBeInTheDocument();
+    });
   });
 
   it("shows an empty message when the measure CQL has no value sets", () => {
