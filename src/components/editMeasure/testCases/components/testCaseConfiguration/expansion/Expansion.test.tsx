@@ -745,8 +745,6 @@ describe("Expansion component - Draft Value Set Overrides table", () => {
   });
 
   it("expands against the saved manifest before the manifest list arrives", async () => {
-    // getManifestList never settles, so the dropdown options stay empty while the
-    // table is already rendered from the manifest saved on the measure
     mockGetManifestList.mockReturnValue(new Promise(() => undefined));
     mockGetValueSetExpansion.mockResolvedValue({ resourceType: "ValueSet" });
     renderExpansionComponent();
