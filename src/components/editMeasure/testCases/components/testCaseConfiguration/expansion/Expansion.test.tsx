@@ -664,6 +664,30 @@ describe("Expansion component - Draft Value Set Overrides table", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
+  it("keeps Manifest selected when stored overrides arrive", async () => {
+    measureStore.state.mockImplementation(() => ({
+      ...measure,
+      cql: QdmMeasureCQL,
+      testCaseConfiguration: { id: "test-case-config-id", sdeIncluded: false },
+    }));
+    mockMeasureServiceApi.getDraftValueSetOverrides = jest
+      .fn()
+      .mockResolvedValue([savedOverride]);
+    renderExpansionComponent();
+
+    const manifestRadio = screen.getByLabelText("Manifest") as HTMLInputElement;
+    userEvent.click(manifestRadio);
+    expect(manifestRadio).toBeChecked();
+
+    await waitFor(() =>
+      expect(
+        mockMeasureServiceApi.getDraftValueSetOverrides
+      ).toHaveBeenCalledWith(measure.id)
+    );
+    await waitFor(() => expect(manifestRadio).toBeChecked());
+    expect(screen.getByLabelText("Latest")).not.toBeChecked();
+  });
+
   it("toasts when the stored overrides cannot be fetched", async () => {
     mockMeasureServiceApi.getDraftValueSetOverrides = jest
       .fn()
