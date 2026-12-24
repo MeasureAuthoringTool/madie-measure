@@ -30,7 +30,7 @@
     white-space: nowrap;
   }
 
-  th:hover {
+  th:not(.header-cell-static):hover {
     background-color: color.adjust(#333, $lightness: 60%);
   }
 
