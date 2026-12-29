@@ -106,9 +106,14 @@ export function scrollToElementByIdWhenAvailable(
 }
 
 // prepare data for summary grid by adding profile titles
+const getEntryProfiles = (entry: BundleEntry): string[] => {
+  const profiles = entry?.resource?.meta?.profile;
+  return Array.isArray(profiles) ? profiles : [];
+};
+
 const getFallbackProfileTitle = (entry: BundleEntry) => {
   const resourceType = entry?.resource?.resourceType;
-  const firstProfile = entry?.resource?.meta?.profile?.[0];
+  const firstProfile = getEntryProfiles(entry)[0];
   const profileKey = normalizeProfileId(firstProfile).toLowerCase();
 
   if (profileKey.startsWith("qicore-") && resourceType) {
@@ -131,7 +136,7 @@ const prepareSummaryGridData = (
   }
 
   return entries?.map((entry: BundleEntry) => {
-    const entryProfiles = entry?.resource?.meta?.profile || [];
+    const entryProfiles = getEntryProfiles(entry);
     const normalizedEntryProfiles = entryProfiles.map((p) =>
       normalizeProfileId(p).toLowerCase()
     );
