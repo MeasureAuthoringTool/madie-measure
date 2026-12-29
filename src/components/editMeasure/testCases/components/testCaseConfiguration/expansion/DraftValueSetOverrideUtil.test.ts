@@ -5,6 +5,7 @@ import {
   getOverriddenIdentifiers,
   getValueSetIdentifier,
   getValueSetsFromCql,
+  getValueSetUrl,
   removeUrnOidPrefix,
 } from "./DraftValueSetOverrideUtil";
 import { MeasureCQL } from "../../../../../common/MeasureCQL";
@@ -82,6 +83,38 @@ describe("DraftValueSetOverrideUtil", () => {
 
     it("returns an empty string when there is nothing to show", () => {
       expect(getDisplayIdentifier({ name: "nameless" } as any)).toEqual("");
+    });
+  });
+
+  describe("getValueSetUrl", () => {
+    it("keeps the declared url for url based value sets", () => {
+      expect(
+        getValueSetUrl({
+          oid: "2.16.840.1.1",
+          url: "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.1",
+          name: "VS",
+        })
+      ).toEqual("http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.1");
+    });
+
+    it("builds the canonical VSAC url for oid based value sets", () => {
+      expect(
+        getValueSetUrl({
+          oid: "urn:oid:2.16.840.1.1",
+          url: null,
+          name: "VS",
+        })
+      ).toEqual("http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.1");
+    });
+
+    it("builds the canonical VSAC url from an oid embedded in a non url value", () => {
+      expect(
+        getValueSetUrl({ oid: null, url: "urn:oid:2.16.840.1.1", name: "VS" })
+      ).toEqual("http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.1");
+    });
+
+    it("returns an empty string when there is nothing to show", () => {
+      expect(getValueSetUrl({ name: "nameless" } as any)).toEqual("");
     });
   });
 
