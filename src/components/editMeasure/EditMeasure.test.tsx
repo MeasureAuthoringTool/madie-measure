@@ -1610,4 +1610,88 @@ describe("EditMeasure Component", () => {
       expect(detailsLink).toHaveAttribute("aria-selected", "true");
     });
   });
+  describe("Add Comment hover state eligibility", () => {
+    const editorProps = () =>
+      MeasureEditorMock.mock.calls[MeasureEditorMock.mock.calls.length - 1][0];
+
+    const renderCqlEditor = async () => {
+      renderRouter([{ pathname: "/measures/fakeid/edit/cql-editor" }]);
+      await findByTestId("editMeasure");
+      await waitFor(() => expect(MeasureEditorMock).toHaveBeenCalled());
+    };
+
+    beforeEach(() => {
+      MeasureEditorMock.mockClear();
+      if (!measure.measureMetaData) {
+        measure.measureMetaData = {};
+      }
+      measure.measureMetaData.composite = false;
+      (useFeatureFlags as jest.Mock).mockReturnValue({ Commenting: true });
+      (shouldShowReviewCommentLink as jest.Mock).mockReturnValue(true);
+    });
+
+    it("enables the hover state while the measure is in the review process", async () => {
+      (useReviewComments as jest.Mock).mockReturnValue({
+        ...mockReviewComments,
+        review: { status: "IN_PROGRESS" },
+        comments: [],
+      });
+
+      await renderCqlEditor();
+
+      expect(editorProps().inlineCommentsEnabled).toBe(true);
+    });
+
+    it("enables the hover state for an unready measure that still has comments", async () => {
+      (useReviewComments as jest.Mock).mockReturnValue({
+        ...mockReviewComments,
+        review: { status: "NOT_READY_FOR_REVIEW" },
+        comments: [{ id: "c1" }],
+      });
+
+      await renderCqlEditor();
+
+      expect(editorProps().inlineCommentsEnabled).toBe(true);
+    });
+
+    it("disables the hover state for an unready measure without comments", async () => {
+      (useReviewComments as jest.Mock).mockReturnValue({
+        ...mockReviewComments,
+        review: { status: "NOT_READY_FOR_REVIEW" },
+        comments: [],
+      });
+
+      await renderCqlEditor();
+
+      expect(editorProps().inlineCommentsEnabled).toBe(false);
+    });
+
+    it("disables the hover state for a user who cannot take part in the review", async () => {
+      (shouldShowReviewCommentLink as jest.Mock).mockReturnValue(false);
+      (useReviewComments as jest.Mock).mockReturnValue({
+        ...mockReviewComments,
+        review: { status: "IN_PROGRESS" },
+        comments: [{ id: "c1" }],
+      });
+
+      await renderCqlEditor();
+
+      expect(editorProps().inlineCommentsEnabled).toBe(false);
+    });
+
+    it("disables the hover state when the Commenting feature flag is off", async () => {
+      (useFeatureFlags as jest.Mock).mockReturnValue({ Commenting: false });
+      // the shared util applies the flag; mirror that here
+      (shouldShowReviewCommentLink as jest.Mock).mockReturnValue(false);
+      (useReviewComments as jest.Mock).mockReturnValue({
+        ...mockReviewComments,
+        review: { status: "IN_PROGRESS" },
+        comments: [],
+      });
+
+      await renderCqlEditor();
+
+      expect(editorProps().inlineCommentsEnabled).toBe(false);
+    });
+  });
 });

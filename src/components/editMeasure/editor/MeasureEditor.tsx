@@ -165,7 +165,11 @@ const validateCql = (
   }
 };
 
-const MeasureEditor = ({ measureCanEdit, measureLockedBy }) => {
+const MeasureEditor = ({
+  measureCanEdit,
+  measureLockedBy,
+  inlineCommentsEnabled = false,
+}) => {
   const [lockedModalOpen, setLockedModalOpen] = useState(
     measureCanEdit && !measureLockedBy ? false : true
   );
@@ -948,6 +952,7 @@ const MeasureEditor = ({ measureCanEdit, measureLockedBy }) => {
               inboundErrorMarkers={errorMarkers}
               height="calc(100% - 48px)"
               readOnly={!(measureCanEdit && !measureLockedBy)}
+              inlineCommentsEnabled={inlineCommentsEnabled}
               setOutboundAnnotations={setOutboundAnnotations}
               measureStoreCql={measure?.cql}
               cqlMetaData={measure?.measureMetaData?.cqlMetaData}

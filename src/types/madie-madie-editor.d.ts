@@ -116,6 +116,7 @@ declare module "@madie/madie-editor" {
     inboundErrorMarkers?: EditorErrorMarker[];
     height?: string;
     readOnly?: boolean;
+    inlineCommentsEnabled?: boolean;
     validationsEnabled?: boolean;
     measureStoreCql?: string;
     cqlMetaData?: CqlMetaData;
