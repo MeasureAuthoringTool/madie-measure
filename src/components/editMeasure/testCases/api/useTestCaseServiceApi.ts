@@ -80,6 +80,12 @@ const parseQrdaJobState = async (payload: Blob): Promise<QrdaExportJobState> =>
 export class TestCaseServiceApi {
   constructor(private baseUrl: string, private getAccessToken: () => string) {}
 
+  private getAuthHeaders() {
+    return {
+      Authorization: `Bearer ${this.getAccessToken()}`,
+    };
+  }
+
   async createTestCase(
     testCase: TestCase,
     measureId: string,
