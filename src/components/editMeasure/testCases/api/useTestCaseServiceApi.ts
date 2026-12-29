@@ -61,12 +61,17 @@ export const SHIFT_TEST_CASE_DATES_ERROR_TEST_CASE_LOCKED =
 export class TestCaseServiceApi {
   constructor(private baseUrl: string, private getAccessToken: () => string) {}
 
-  async createTestCase(testCase: TestCase, measureId: string) {
+  async createTestCase(
+    testCase: TestCase,
+    measureId: string,
+    sourceTestCaseId?: string
+  ) {
     try {
       const response = await axios.post<TestCase>(
         `${this.baseUrl}/measures/${measureId}/test-cases`,
         testCase,
         {
+          params: sourceTestCaseId ? { sourceTestCaseId } : undefined,
           headers: {
             Authorization: `Bearer ${this.getAccessToken()}`,
           },

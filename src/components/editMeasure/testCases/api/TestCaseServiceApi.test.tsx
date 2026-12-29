@@ -246,6 +246,28 @@ describe("TestCaseServiceApi Tests", () => {
     );
     expect(response).toBeTruthy();
     expect(response).toEqual(responseDto);
+    expect(axios.post).toHaveBeenCalledWith(
+      "test.url/measures/testMeasureId/test-cases",
+      testCase,
+      expect.objectContaining({ params: undefined })
+    );
+  });
+
+  it("test createTestCase clone includes source test case ID", async () => {
+    axios.post = jest.fn().mockResolvedValueOnce({ data: { id: "clone-id" } });
+    const testCase = { title: "Cloned test" } as TestCase;
+
+    await testCaseService.createTestCase(
+      testCase,
+      "testMeasureId",
+      "source-id"
+    );
+
+    expect(axios.post).toHaveBeenCalledWith(
+      "test.url/measures/testMeasureId/test-cases",
+      testCase,
+      expect.objectContaining({ params: { sourceTestCaseId: "source-id" } })
+    );
   });
 
   it("test createTestCase failure", async () => {

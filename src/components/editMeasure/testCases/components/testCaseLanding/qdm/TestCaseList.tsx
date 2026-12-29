@@ -438,10 +438,12 @@ const TestCaseList = (props: TestCaseListProps) => {
 
   const handleCloneTestCase = async (testCase: TestCase) => {
     try {
+      const sourceTestCaseId = testCase.id;
       const clonedTestCase = cloneTestCase(testCase);
       const result = await testCaseService.current.createTestCase(
         clonedTestCase,
-        measureId
+        measureId,
+        sourceTestCaseId
       );
       setToastOpen(true);
       setToastType("success");
