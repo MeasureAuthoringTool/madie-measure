@@ -664,13 +664,15 @@ const TestCaseList = (props: TestCaseListProps) => {
   };
 
   const handleQiCloneTestCase = async (testCase: TestCase) => {
+    const sourceTestCaseId = testCase.id;
     const clonedTestCase = _.cloneDeep(testCase);
     clonedTestCase.title =
       clonedTestCase.title + "-" + new ObjectId().toString();
     try {
       const testCase = await testCaseService.current.createTestCase(
         clonedTestCase,
-        measureId
+        measureId,
+        sourceTestCaseId
       );
       setToastOpen(true);
       setToastType("success");

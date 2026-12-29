@@ -86,13 +86,20 @@ export class TestCaseServiceApi {
     };
   }
 
-  async createTestCase(testCase: TestCase, measureId: string) {
+  async createTestCase(
+    testCase: TestCase,
+    measureId: string,
+    sourceTestCaseId?: string
+  ) {
     try {
       const response = await axios.post<TestCase>(
         `${this.baseUrl}/measures/${measureId}/test-cases`,
         testCase,
         {
-          headers: this.getAuthHeaders(),
+          params: sourceTestCaseId ? { sourceTestCaseId } : undefined,
+          headers: {
+            Authorization: `Bearer ${this.getAccessToken()}`,
+          },
         }
       );
       return response.data;
@@ -100,8 +107,7 @@ export class TestCaseServiceApi {
       if (err?.response?.status === 400) {
         throw new Error(err.response.data.message);
       }
-      const message = `Unable to create new test case`;
-      throw new Error(message);
+      throw new Error("Unable to create new test case");
     }
   }
 
