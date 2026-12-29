@@ -44,9 +44,6 @@ jobs:
       - name: Install node dependencies
         run: npm ci
 
-      - name: Audit dependencies for security vulnerabilities
-        run: npm audit --omit=dev --audit-level=${{ secrets.NPM_AUDIT_LEVEL }}
-
       - name: Lint the source code
         run: npm run-script lint
 
@@ -102,3 +99,20 @@ jobs:
           files: ./lcov.info
           fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }} # required
+
+  audit:
+    name: Audit dependencies for security vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: Install node dependencies
+        run: npm ci
+
+      - name: Audit dependencies for security vulnerabilities
+        run: npm audit --omit=dev --audit-level=${{ vars.NPM_AUDIT_LEVEL }}
