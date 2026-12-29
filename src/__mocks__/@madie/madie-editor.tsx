@@ -28,6 +28,7 @@ export function MadieTerminologyEditor({
   onChange,
   value,
   inboundAnnotations,
+  inlineCommentsEnabled,
   handleCodeDelete,
   handleApplyCode,
   handleApplyLibrary,
@@ -92,6 +93,7 @@ export function MadieTerminologyEditor({
     <>
       <textarea
         data-testid="measure-editor"
+        data-inline-comments-enabled={String(Boolean(inlineCommentsEnabled))}
         value={value}
         onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
           onChange(e.target.value);

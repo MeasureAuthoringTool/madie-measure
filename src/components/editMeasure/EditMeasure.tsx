@@ -13,6 +13,7 @@ import EditMeasureNav from "./EditMeasureNav";
 import MeasureDetails from "./details/MeasureDetails";
 import MeasureEditor from "./editor/MeasureEditor";
 import { Measure, Model } from "@madie/madie-models";
+import { canAddInlineComments } from "../../utils/inlineCommentEligibility";
 
 import {
   measureStore,
@@ -781,6 +782,14 @@ function EditMeasureContent() {
     assignedReviewers: measureReview?.reviewers,
     hasComments: reviewComments.length > 0,
   });
+  // The CQL Editor's Add Comment hover state follows the same user
+  // eligibility as the Comments link, and additionally requires the measure to
+  // be in the review process (or to have been, and still carry comments).
+  const inlineCommentsEnabled = canAddInlineComments({
+    canViewReviewComments: showReviewCommentLink,
+    reviewStatus: measureReview?.status,
+    hasComments: reviewComments.length > 0,
+  });
   // Review carries a ready-for-review note once the measure is marked
   const hasReviewNote = Boolean(measureReview?.markedForReviewAt);
 
@@ -867,6 +876,7 @@ function EditMeasureContent() {
                   <MeasureEditor
                     measureCanEdit={measureCanEdit}
                     measureLockedBy={measureLockedBy}
+                    inlineCommentsEnabled={inlineCommentsEnabled}
                   />
                 }
               />
