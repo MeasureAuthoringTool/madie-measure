@@ -852,6 +852,26 @@ describe("scrollToElementByIdWhenAvailable", () => {
     expect(wrapperDiv).toBeInTheDocument();
   });
 
+  it("renders summary rows when a resource profile is not an array", async () => {
+    const bundleWithInvalidProfile = {
+      entry: [
+        {
+          resource: {
+            resourceType: "Observation",
+            meta: { profile: "not-an-array" },
+          },
+        },
+      ],
+    };
+
+    renderBuilderComponent({
+      bundleToAdd: bundleWithInvalidProfile,
+      activeTab: "added",
+    });
+
+    expect(await screen.findByText("Observation")).toBeInTheDocument();
+  });
+
   it("Shows a JSON error when too many patients are added", async () => {
     (useFormikContext as jest.Mock).mockReturnValue({
       resetForm: jest.fn(),
