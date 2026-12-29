@@ -37,6 +37,7 @@ import {
   useOwnerName,
   ReviewCommentLink,
   countComments,
+  countUnreadComments,
   MadieAlert,
   MinimizedAlertsProvider,
   MinimizedAlertsControl,
@@ -68,6 +69,7 @@ import StatusHandler, { INITIAL_STATUS_HANDLER } from "./editor/StatusHandler";
 import {
   getCommentSectionLocation,
   getCommentSections,
+  getCommentSectionRoute,
 } from "./comments/CommentUtils";
 
 const OBJECT_ID_REGEX = /\/[a-f0-9]{24}/g;
@@ -219,6 +221,9 @@ function EditMeasureContent() {
     updateReply,
     deleteReply,
     reloadReview,
+    markCommentsRead,
+    hasUnreadReviewNote,
+    markReviewNoteRead,
   } = useReviewComments("measure", measure?.id, showErrorToast);
 
   const [downloadState, setDownloadState] = useState(null);
@@ -810,6 +815,11 @@ function EditMeasureContent() {
                   <ReviewCommentLink
                     onClick={() => setCommentsPanelOpen(true)}
                     commentCount={countComments(reviewComments, hasReviewNote)}
+                    unreadCount={countUnreadComments(
+                      reviewComments,
+                      userName,
+                      hasUnreadReviewNote
+                    )}
                   />
                 )}
                 <MinimizedAlertsControl />
@@ -1043,9 +1053,25 @@ function EditMeasureContent() {
             onDeleteComment={deleteComment}
             onAddReply={addReply}
             onOpen={reloadReview}
+            onMarkCommentsRead={markCommentsRead}
+            reviewNoteUnread={hasUnreadReviewNote}
+            onMarkReviewNoteRead={markReviewNoteRead}
             onUpdateReply={updateReply}
             onDeleteReply={deleteReply}
             activeSection={commentLocation}
+            onNavigateToSection={(target) => {
+              const route = getCommentSectionRoute(target, measure);
+              if (!route) {
+                showErrorToast(
+                  "The screen associated with this comment is no longer available."
+                );
+                return;
+              }
+              const destination = `/measures/${measureId}/edit/${route}`;
+              if (location.pathname.replace(/\/+$/, "") !== destination) {
+                navigate(destination);
+              }
+            }}
             markedForReviewBy={measureReview?.markedForReviewBy}
             markedForReviewAt={measureReview?.markedForReviewAt}
           />

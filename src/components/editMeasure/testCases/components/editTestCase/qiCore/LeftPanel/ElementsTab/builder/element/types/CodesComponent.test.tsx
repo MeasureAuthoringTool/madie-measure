@@ -363,6 +363,35 @@ describe("Codes Component", () => {
     ).toHaveTextContent(VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE);
   });
 
+  it("Should display expansion errorCode and ignore returned expansion content", async () => {
+    mockGetValueSetExpansion.mockResolvedValue({
+      errorCode: "NOT_FOUND",
+      valueSetExpansion: JSON.stringify(mockExpansionResponse),
+    });
+
+    renderWithExecutionContext(
+      <ApiContextProvider value={mockConfig}>
+        <CodesComponent
+          canEdit={true}
+          label={"Gender"}
+          value={undefined}
+          onChange={onChangeMock}
+          fieldRequired
+          structureDefinition={structureDefinition}
+        />
+      </ApiContextProvider>
+    );
+
+    expect(
+      await screen.findByTestId("code-selector-Gender-helper-text")
+    ).toHaveTextContent(VALUE_SET_EXPANSION_ERROR_MESSAGES.NOT_FOUND);
+
+    userEvent.click(screen.getByRole("combobox", { name: "Gender" }));
+    await waitFor(() => {
+      expect(screen.queryAllByRole("option")).toHaveLength(0);
+    });
+  });
+
   it("Should flatten nested contains entries into the options list", async () => {
     mockGetValueSetExpansion.mockResolvedValue({
       valueSetExpansion: JSON.stringify(mockNestedExpansionResponse),

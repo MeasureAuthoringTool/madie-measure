@@ -129,46 +129,207 @@ describe("TestCaseServiceApi Tests", () => {
   });
 
   it("test exportQRDA success", async () => {
-    const zippedQRDAData = {
-      size: 635581,
+    jest.useFakeTimers();
+    const zippedQRDAData = new Blob(["zip-content"], {
       type: "application/octet-stream",
+    });
+    const pendingStatusBlob = {
+      text: jest.fn().mockResolvedValue(JSON.stringify({ status: "PENDING" })),
     };
-    const resp = { status: 200, data: zippedQRDAData };
-    axios.put = jest.fn().mockResolvedValueOnce(resp);
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "PENDING" },
+    });
+    axios.get = jest
+      .fn()
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: pendingStatusBlob,
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: { "content-type": "application/octet-stream" },
+        data: zippedQRDAData,
+      });
 
     const groupDTOs: QrdaGroupExportDTO[] = [
       {
         groupId: "1",
       } as QrdaGroupExportDTO,
     ];
-    const qrdaData = await testCaseService.exportQRDA("testMeasureId", {
+    const exportPromise = testCaseService.exportQRDA("testMeasureId", {
       measure: mockMeasure,
       groupDTOs: groupDTOs,
     });
+
+    await jest.advanceTimersByTimeAsync(10000);
+    const qrdaData = await exportPromise;
+
     expect(axios.put).toHaveBeenCalledTimes(1);
+    expect(axios.get).toHaveBeenCalledTimes(2);
     expect(qrdaData).toEqual(zippedQRDAData);
+
+    jest.useRealTimers();
   });
 
-  it("test exportQRDA failure", async () => {
-    const resp = {
-      status: 500,
+  it("test exportQRDA failure when poll reports failed", async () => {
+    jest.useFakeTimers();
+    const failedStatusBlob = {
+      text: jest.fn().mockResolvedValue(JSON.stringify({ status: "FAILED" })),
     };
-    axios.put = jest.fn().mockRejectedValueOnce(resp);
+
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "PENDING" },
+    });
+    axios.get = jest.fn().mockResolvedValueOnce({
+      status: 200,
+      headers: { "content-type": "application/json" },
+      data: failedStatusBlob,
+    });
 
     const groupDTOs: QrdaGroupExportDTO[] = [
       {
         groupId: "1",
       } as QrdaGroupExportDTO,
     ];
-    try {
-      await testCaseService.exportQRDA("testMeasureId", {
+
+    const exportPromise = testCaseService.exportQRDA("testMeasureId", {
+      measure: mockMeasure,
+      groupDTOs: groupDTOs,
+    });
+
+    const exportExpectation = expect(exportPromise).rejects.toThrow(
+      "Unable to Export QRDA"
+    );
+    await jest.advanceTimersByTimeAsync(5000);
+    await exportExpectation;
+    expect(axios.get).toHaveBeenCalledTimes(1);
+
+    jest.useRealTimers();
+  });
+
+  it("test exportQRDA failure when job stays PENDING past the poll deadline", async () => {
+    jest.useFakeTimers();
+    const pendingStatusBlob = {
+      text: jest.fn().mockResolvedValue(JSON.stringify({ status: "PENDING" })),
+    };
+
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "PENDING" },
+    });
+    axios.get = jest.fn().mockResolvedValue({
+      status: 200,
+      headers: { "content-type": "application/json" },
+      data: pendingStatusBlob,
+    });
+
+    const groupDTOs: QrdaGroupExportDTO[] = [
+      {
+        groupId: "1",
+      } as QrdaGroupExportDTO,
+    ];
+
+    const exportPromise = testCaseService.exportQRDA("testMeasureId", {
+      measure: mockMeasure,
+      groupDTOs,
+    });
+
+    const exportExpectation = expect(exportPromise).rejects.toThrow(
+      "QRDA export timed out."
+    );
+    // Advance well past the overall polling deadline while the job keeps reporting PENDING.
+    await jest.advanceTimersByTimeAsync(6 * 60 * 1000);
+    await exportExpectation;
+
+    jest.useRealTimers();
+  });
+
+  it("test exportQRDA failure when submit response is invalid", async () => {
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { status: "PENDING" },
+    });
+
+    const groupDTOs: QrdaGroupExportDTO[] = [
+      {
+        groupId: "1",
+      } as QrdaGroupExportDTO,
+    ];
+
+    await expect(
+      testCaseService.exportQRDA("testMeasureId", {
         measure: mockMeasure,
         groupDTOs: groupDTOs,
-      });
-      expect(axios.put).toHaveBeenCalledTimes(1);
-    } catch (error) {
-      expect(error.status).toBe(500);
-    }
+      })
+    ).rejects.toThrow("Unable to Export QRDA");
+  });
+
+  it("test exportQRDA submit uses validateStatus for 202 only", async () => {
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "FAILED" },
+    });
+
+    const groupDTOs: QrdaGroupExportDTO[] = [
+      {
+        groupId: "1",
+      } as QrdaGroupExportDTO,
+    ];
+
+    await expect(
+      testCaseService.exportQRDA("testMeasureId", {
+        measure: mockMeasure,
+        groupDTOs,
+      })
+    ).rejects.toThrow("Unable to Export QRDA");
+
+    const submitConfig = (axios.put as jest.Mock).mock.calls[0][2];
+    expect(typeof submitConfig.validateStatus).toBe("function");
+    expect(submitConfig.validateStatus(202)).toBe(true);
+    expect(submitConfig.validateStatus(200)).toBe(false);
+    expect(submitConfig.validateStatus(500)).toBe(false);
+  });
+
+  it("test exportQRDA poll uses validateStatus for 200 only", async () => {
+    jest.useFakeTimers();
+    const zippedQRDAData = new Blob(["zip-content"], {
+      type: "application/octet-stream",
+    });
+
+    axios.put = jest.fn().mockResolvedValueOnce({
+      status: 202,
+      data: { jobId: "job-123", status: "PENDING" },
+    });
+    axios.get = jest.fn().mockResolvedValueOnce({
+      status: 200,
+      headers: { "content-type": "application/octet-stream" },
+      data: zippedQRDAData,
+    });
+
+    const groupDTOs: QrdaGroupExportDTO[] = [
+      {
+        groupId: "1",
+      } as QrdaGroupExportDTO,
+    ];
+
+    const exportPromise = testCaseService.exportQRDA("testMeasureId", {
+      measure: mockMeasure,
+      groupDTOs,
+    });
+
+    await jest.advanceTimersByTimeAsync(5000);
+    await exportPromise;
+
+    const pollConfig = (axios.get as jest.Mock).mock.calls[0][1];
+    expect(typeof pollConfig.validateStatus).toBe("function");
+    expect(pollConfig.validateStatus(200)).toBe(true);
+    expect(pollConfig.validateStatus(202)).toBe(false);
+    expect(pollConfig.validateStatus(500)).toBe(false);
+
+    jest.useRealTimers();
   });
 
   it("test exportExcel success sends the DTOs gzipped", async () => {

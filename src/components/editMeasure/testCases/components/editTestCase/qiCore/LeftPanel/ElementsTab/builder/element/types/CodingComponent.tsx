@@ -109,26 +109,32 @@ const CodingComponent = ({
             valueSetMeta.version
           )
           .then((valueSetExpansionResult) => {
-            if (valueSetExpansionResult.valueSetExpansion) {
-              const valueSet = JSON.parse(
-                valueSetExpansionResult.valueSetExpansion
-              );
-              setAllValueSets((prev) => {
-                if (prev && includePrev) {
-                  const combined = [...prev, valueSet];
-                  // remove duplicates
-                  const unique = combined.filter(
-                    (vs, index, self) =>
-                      index === self.findIndex((t) => t.title === vs.title)
-                  );
-                  return unique;
-                }
-                return [valueSet];
-              });
-              setExpansionErrorMessage(null);
+            if (!valueSetExpansionResult.errorCode) {
+              if (valueSetExpansionResult.valueSetExpansion) {
+                const valueSet = JSON.parse(
+                  valueSetExpansionResult.valueSetExpansion
+                );
+                setAllValueSets((prev) => {
+                  if (prev && includePrev) {
+                    const combined = [...prev, valueSet];
+                    // remove duplicates
+                    const unique = combined.filter(
+                      (vs, index, self) =>
+                        index === self.findIndex((t) => t.title === vs.title)
+                    );
+                    return unique;
+                  }
+                  return [valueSet];
+                });
+                setExpansionErrorMessage(null);
+              }
             } else if (isBindingRequired) {
               setExpansionErrorMessage(
                 getExpansionErrorMessage(valueSetExpansionResult)
+              );
+            } else {
+              setExpansionErrorMessage(
+                VALUE_SET_EXPANSION_ERROR_MESSAGES.BINDING_NOT_REQUIRED
               );
             }
             setExpansionStatus(ExpansionStatusType.EXPANDED);

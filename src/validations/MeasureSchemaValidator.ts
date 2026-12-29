@@ -20,6 +20,6 @@ export const MeasureSchemaValidator = Yup.object().shape({
     )
     .max(64, "Library name cannot be more than 64 characters."),
   ecqmTitle: Yup.string()
-    .required("eCQM Abbreviated Title is required")
-    .max(32, "eCQM Abbreviated Title cannot be more than 32 characters"),
+    .required("Measure Abbreviated Title is required")
+    .max(32, "Measure Abbreviated Title cannot be more than 32 characters"),
 });

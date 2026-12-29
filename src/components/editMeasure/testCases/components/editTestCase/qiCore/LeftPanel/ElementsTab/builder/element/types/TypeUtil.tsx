@@ -5,13 +5,14 @@ import {
 } from "@madie/madie-util";
 
 export const VALUE_SET_EXPANSION_ERROR_MESSAGES = {
-  NO_BINDING: "No valueSet binding found.",
-  NOT_FOUND:
-    "ValueSet expansion not found. Please use custom code or JSON editor.",
+  NO_BINDING: "No ValueSet binding found.",
+  NOT_FOUND: "ValueSet expansion not found. Please use Custom Code or JSON.",
   TOO_COSTLY:
-    "ValueSet is too costly to expand. Please use Custom Code or JSON editor.",
+    "ValueSet is too costly to expand. Please use Custom Code or JSON.",
+  BINDING_NOT_REQUIRED:
+    "One or more ValueSet is too large to expand or not found.",
   GENERIC_FAILURE:
-    "Failed to load the ValueSet expansion. Please try again, or reach out to the Help Desk.",
+    "Unable to Display Expansion. Please use Custom Code or JSON.",
 };
 
 export const getExpansionErrorMessage = (
@@ -21,9 +22,9 @@ export const getExpansionErrorMessage = (
     return "";
   }
   switch (expansionResult.errorCode) {
-    case ValueSetExpansionErrorCodes.NOT_FOUND:
+    case "NOT_FOUND":
       return VALUE_SET_EXPANSION_ERROR_MESSAGES.NOT_FOUND;
-    case ValueSetExpansionErrorCodes.TOO_COSTLY:
+    case "TOO_COSTLY":
       return VALUE_SET_EXPANSION_ERROR_MESSAGES.TOO_COSTLY;
     default:
       return VALUE_SET_EXPANSION_ERROR_MESSAGES.GENERIC_FAILURE;

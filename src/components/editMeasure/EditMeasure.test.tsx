@@ -28,6 +28,7 @@ import {
   MeasureServiceApi,
   measureStore,
   shouldShowReviewCommentLink,
+  countUnreadComments,
   useFeatureFlags,
   useOktaTokens,
   useUserRoles,
@@ -289,6 +290,7 @@ jest.mock("@madie/madie-util", () => ({
     style,
     dataTestId,
     commentCount,
+    unreadCount,
   }: any) => (
     <button
       type="button"
@@ -298,6 +300,7 @@ jest.mock("@madie/madie-util", () => ({
       onClick={onClick}
     >
       {commentCount === undefined ? "Comments" : `Comments (${commentCount})`}
+      {unreadCount > 0 && <span data-testid="unread-count">{unreadCount}</span>}
     </button>
   ),
   countComments: (comments: any[], hasReviewNote?: boolean) =>
@@ -305,6 +308,7 @@ jest.mock("@madie/madie-util", () => ({
       (total, comment) => total + 1 + (comment.replies?.length ?? 0),
       hasReviewNote ? 1 : 0
     ),
+  countUnreadComments: jest.fn(() => 0),
   useDocumentTitle: jest.fn(),
   useOktaTokens: jest.fn(() => ({
     getAccessToken: () => "test.jwt",
@@ -315,10 +319,32 @@ jest.mock("@madie/madie-util", () => ({
   shouldShowReviewCommentLink: jest.fn(),
   useOwnerName: jest.fn(() => "Jonathan Jones"),
   useReviewComments: jest.fn(() => mockReviewComments),
-  CommentsFlyoutPanel: ({ open, onClose, activeSection }: any) =>
+  CommentsFlyoutPanel: ({
+    open,
+    onClose,
+    activeSection,
+    onNavigateToSection,
+  }: any) =>
     open ? (
       <div data-testid="comments-flyout">
         <span>{`Add a comment to ${activeSection.activeSubSection}`}</span>
+        <button
+          data-testid="select-other-comment"
+          onClick={() =>
+            onNavigateToSection({
+              activeMainSection: "Details",
+              activeSubSection: "Model & Measurement Period",
+            })
+          }
+        >
+          Other screen
+        </button>
+        <button
+          data-testid="select-current-comment"
+          onClick={() => onNavigateToSection(activeSection)}
+        >
+          Current screen
+        </button>
         <button data-testid="comments-flyout-close" onClick={onClose}>
           Close
         </button>
@@ -381,6 +407,7 @@ const renderRouter = (
 
 describe("EditMeasure Component", () => {
   beforeEach(() => {
+    (countUnreadComments as jest.Mock).mockReturnValue(0);
     (routeHandlerStore as any).state = { canTravel: false, pendingPath: "" };
     measureStore.state.mockImplementation(() => measure);
     measure.model = Model.QICORE_6_0_0;
@@ -544,6 +571,26 @@ describe("EditMeasure Component", () => {
     );
   });
 
+  it("passes the current user and unread total to the measure header", async () => {
+    const comments = [{ id: "c1", readByUsers: ["another user"] }];
+    (shouldShowReviewCommentLink as jest.Mock).mockReturnValue(true);
+    (countUnreadComments as jest.Mock).mockReturnValue(1);
+    (useReviewComments as jest.Mock).mockReturnValue({
+      ...mockReviewComments,
+      comments,
+      review: { markedForReviewAt: "2026-08-12T09:00:00" },
+      hasUnreadReviewNote: true,
+    });
+
+    renderRouter();
+    expect(await screen.findByTestId("unread-count")).toHaveTextContent("1");
+    expect(countUnreadComments).toHaveBeenLastCalledWith(
+      comments,
+      "test user",
+      true
+    );
+  });
+
   it("shows Comments for shared user in review state", async () => {
     (shouldShowReviewCommentLink as jest.Mock).mockReturnValue(true);
     (useFeatureFlags as jest.Mock).mockReturnValue({ Commenting: true });
@@ -619,6 +666,43 @@ describe("EditMeasure Component", () => {
       expect(screen.queryByTestId("comments-flyout")).not.toBeInTheDocument();
     });
   });
+
+  it.each([Model.QICORE_6_0_0, Model.QDM_5_6])(
+    "keeps the %s flyout open while navigating behind it",
+    async (model) => {
+      measure.model = model;
+      (shouldShowReviewCommentLink as jest.Mock).mockReturnValue(true);
+      routeHandlerStore.state = { canTravel: true, pendingRoute: "" };
+      const originalRequest = global.Request;
+      global.Request = jest.fn().mockImplementation((url, init) => ({
+        url,
+        signal: init?.signal,
+        method: init?.method || "GET",
+        headers: init?.headers,
+      }));
+      const router = renderRouter();
+      mockedNavigate.mockImplementation(router.navigate);
+      try {
+        userEvent.click(await screen.findByTestId("review-comments-link"));
+        userEvent.click(screen.getByTestId("select-other-comment"));
+        await waitFor(() => {
+          expect(router.state.location.pathname).toBe(
+            "/measures/fakeid/edit/details/model&measurement-period"
+          );
+        });
+        expect(screen.getByTestId("comments-flyout")).toBeInTheDocument();
+        expect(
+          screen.getByText("Add a comment to Model & Measurement Period")
+        ).toBeInTheDocument();
+        mockedNavigate.mockClear();
+        userEvent.click(screen.getByTestId("select-current-comment"));
+        expect(mockedNavigate).not.toHaveBeenCalled();
+      } finally {
+        mockedNavigate.mockReset();
+        global.Request = originalRequest;
+      }
+    }
+  );
 
   it("hides Comments for reviewer not assigned to the measure", async () => {
     (useFeatureFlags as jest.Mock).mockReturnValue({ Commenting: true });

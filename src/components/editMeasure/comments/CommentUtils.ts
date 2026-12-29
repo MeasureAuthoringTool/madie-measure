@@ -1,5 +1,9 @@
 import { Measure, TestCase } from "@madie/madie-models";
-import type { CommentSection, CommentSubSectionItem } from "@madie/madie-util";
+import type {
+  CommentSection,
+  CommentSubSectionItem,
+  CommentSectionLocation as NavigationLocation,
+} from "@madie/madie-util";
 
 type CommentMeasure = Pick<
   Measure,
@@ -338,3 +342,58 @@ export const getCommentSectionName = (
   pathname: string,
   measure?: CommentMeasure | null
 ): string => getCommentSectionLocation(pathname, measure).activeSubSection;
+
+export const getCommentSectionRoute = (
+  location: NavigationLocation,
+  measure?: CommentMeasure | null
+): string | undefined => {
+  const { activeMainSection, activeSubSection, activeSubSectionId } = location;
+  const section = getCommentSections(measure).find(
+    (candidate) => candidate.name === activeMainSection
+  );
+  const destination = section?.subSections.find((entry) =>
+    typeof entry === "string"
+      ? !activeSubSectionId && entry === activeSubSection
+      : activeSubSectionId
+      ? entry.id === activeSubSectionId
+      : entry.name === activeSubSection
+  );
+  if (!destination) {
+    return undefined;
+  }
+
+  if (activeMainSection === COMMENT_MAIN_SECTIONS.DETAILS) {
+    const route = DETAILS_SUB_SECTIONS.find(
+      (entry) => entry.name === activeSubSection
+    )?.route;
+    return route ? `details/${route}` : "details";
+  }
+  if (activeMainSection === COMMENT_MAIN_SECTIONS.CQL_EDITOR) {
+    return "cql-editor";
+  }
+  if (activeMainSection === COMMENT_MAIN_SECTIONS.POPULATION_CRITERIA) {
+    const criteria = /^Criteria (\d+)$/.exec(activeSubSection);
+    return criteria
+      ? `groups/${criteria[1]}`
+      : POPULATION_CRITERIA_SUB_SECTIONS.find(
+          (entry) => entry.name === activeSubSection
+        )?.route;
+  }
+  if (activeMainSection === COMMENT_MAIN_SECTIONS.TEST_CASES) {
+    if (typeof destination !== "string") {
+      return `test-cases/${destination.id}`;
+    }
+    const criteria = /^Population Criteria (\d+)$/.exec(activeSubSection);
+    if (criteria) {
+      const group = measure?.groups?.[Number(criteria[1]) - 1];
+      return group?.id
+        ? `test-cases/list-page/${group.id}`
+        : "test-cases/list-page";
+    }
+    const route = TEST_CASE_LIST_SUB_SECTIONS.find(
+      (entry) => entry.name === activeSubSection
+    )?.route;
+    return route ? `test-cases/list-page/${route}` : undefined;
+  }
+  return undefined;
+};

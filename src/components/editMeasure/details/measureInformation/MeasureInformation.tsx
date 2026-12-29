@@ -613,10 +613,10 @@ export default function MeasureInformation(props: MeasureInformationProps) {
         >
           <Box sx={{ flex: 1 }}>
             <TextField
-              placeholder="eCQM Name"
+              placeholder="Measure Abbreviated Title"
               required
               readOnly={!measureCanEdit}
-              label="eCQM Abbreviated Title"
+              label="Measure Abbreviated Title"
               id="ecqmTitle"
               data-testid="ecqm-text-field"
               inputProps={{
