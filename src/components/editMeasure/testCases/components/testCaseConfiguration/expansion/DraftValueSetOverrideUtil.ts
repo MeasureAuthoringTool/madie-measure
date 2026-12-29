@@ -2,6 +2,8 @@ import { CqlAntlr } from "@madie/cql-antlr-parser/dist/src";
 import { DraftValueSetOverride } from "@madie/madie-models";
 
 const URN_OID_PREFIX = "urn:oid:";
+export const VSAC_VALUE_SET_URL_PREFIX =
+  "http://cts.nlm.nih.gov/fhir/ValueSet/";
 const OID_PATTERN = /\d+(?:\.\d+)+/g;
 const WHOLE_OID_PATTERN = /^(?:urn:oid:)?(\d+(?:\.\d+)+)$/i;
 
@@ -57,6 +59,17 @@ export const getDisplayIdentifier = (
     return url;
   }
   return removeUrnOidPrefix(trimToNull(valueSet?.oid)) ?? url ?? "";
+};
+
+export const getValueSetUrl = (
+  valueSet: Partial<DraftValueSetOverride>
+): string => {
+  const url = trimToNull(valueSet?.url);
+  if (url?.includes("://")) {
+    return url;
+  }
+  const oid = removeUrnOidPrefix(trimToNull(valueSet?.oid)) ?? extractOid(url);
+  return oid ? `${VSAC_VALUE_SET_URL_PREFIX}${oid}` : url ?? "";
 };
 
 /**
