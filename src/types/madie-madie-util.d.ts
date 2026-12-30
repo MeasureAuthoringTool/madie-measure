@@ -58,6 +58,22 @@ declare module "@madie/madie-util" {
     Commenting?: boolean;
   }
 
+  export interface ModelCapabilityStatement {
+    model: string;
+    modelShortName: string;
+    family: string;
+    version: string;
+    baseFhirVersion?: string;
+    primaryPatientProfile?: string;
+    profileDocumentationBaseUrl?: string;
+    supportsBuilder: boolean;
+    supportsDraftCreation: boolean;
+    validationMode: string;
+    npmPackageId?: string;
+    modelInfoPackageId?: string;
+    active: boolean;
+  }
+
   export interface UserRoles {
     roles: string[];
     isAdmin: boolean;
@@ -287,6 +303,9 @@ declare module "@madie/madie-util" {
 
   export class MeasureServiceApi {
     constructor(baseUrl: string, getAccessToken: () => string);
+    fetchModelCapabilityStatement(
+      model: string
+    ): Promise<ModelCapabilityStatement>;
     fetchMeasure(id: string): Promise<Measure>;
     getDraftValueSetOverrides(
       measureId: string

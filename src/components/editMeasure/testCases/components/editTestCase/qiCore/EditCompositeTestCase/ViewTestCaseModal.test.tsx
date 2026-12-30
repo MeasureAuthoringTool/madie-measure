@@ -60,10 +60,19 @@ describe("ViewTestCaseModal", () => {
     testCase,
     isInsertEnabled: true,
     onInsert: jest.fn(),
+    isBuilderEnabled: true,
   };
 
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it("shows JSON only when the Builder is disabled", () => {
+    render(<ViewTestCaseModal {...defaultProps} isBuilderEnabled={false} />);
+
+    expect(screen.queryByText("Added (2)")).not.toBeInTheDocument();
+    expect(screen.queryByText("JSON")).not.toBeInTheDocument();
+    expect(screen.getByTestId("json-editor")).toBeInTheDocument();
   });
 
   it("renders shared left-panel tabs with added and json states", () => {

@@ -6,6 +6,24 @@ import userEvent from "@testing-library/user-event";
 const { getByText, getByRole } = screen;
 
 describe("Create Test Case nav tabs", () => {
+  it("shows only JSON when the Builder is disabled", () => {
+    render(
+      <CreateTestCaseLeftPanelNavTabs
+        leftPanelActiveTab="json"
+        setLeftPanelActiveTab={jest.fn()}
+        isBuilderEnabled={false}
+        dirty={false}
+        setCalculationDialogOpen={jest.fn()}
+        canEdit={true}
+        addedCount={0}
+      />
+    );
+
+    expect(screen.queryByTestId("available-tab")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("added-tab")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("json-tab")).not.toBeInTheDocument();
+  });
+
   it("Follows discard behavior when dirty attempting to navigate to JSON", async () => {
     const mocksetLeftPanelActiveTab = jest.fn();
     render(

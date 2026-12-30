@@ -15,6 +15,7 @@ describe("CreateCompositeTestCaseLefttPanelTabs", () => {
         leftPanelActiveTab="create"
         setLeftPanelActiveTab={setLeftPanelActiveTab}
         testCaseCanEdit={false}
+        isBuilderEnabled={true}
       />
     );
 
@@ -33,6 +34,7 @@ describe("CreateCompositeTestCaseLefttPanelTabs", () => {
         leftPanelActiveTab="json"
         setLeftPanelActiveTab={setLeftPanelActiveTab}
         testCaseCanEdit={true}
+        isBuilderEnabled={true}
       />
     );
 

@@ -10,6 +10,7 @@ export interface NavTabProps {
   setLeftPanelActiveTab: (value: string) => void;
   testCaseCanEdit: boolean;
   addedCount?: number;
+  isBuilderEnabled: boolean;
 }
 export default function CreateCompositeTestCaseLeftPanelNavTabs(
   props: NavTabProps
@@ -19,7 +20,11 @@ export default function CreateCompositeTestCaseLeftPanelNavTabs(
     setLeftPanelActiveTab,
     testCaseCanEdit,
     addedCount,
+    isBuilderEnabled,
   } = props;
+  if (!isBuilderEnabled) {
+    return null;
+  }
   return (
     <>
       <div className="mm:flex mm:flex-row mm:w-full">
