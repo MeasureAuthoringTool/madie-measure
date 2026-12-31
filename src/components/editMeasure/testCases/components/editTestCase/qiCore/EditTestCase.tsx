@@ -26,6 +26,7 @@ import {
   Model,
   ValidationStatus,
   Measure,
+  ModelCapabilityStatement,
 } from "@madie/madie-models";
 import useTestCaseServiceApi from "../../../api/useTestCaseServiceApi";
 import useFhirDefinitionsServiceApi from "../../../api/useFhirDefinitionsService";
@@ -56,7 +57,6 @@ import {
   checkUserCanEdit,
   MadieAlert,
   useMeasureServiceApi,
-  ModelCapabilityStatement,
 } from "@madie/madie-util";
 import useExecutionContext from "../../routes/qiCore/useExecutionContext";
 import { MadieCqlEditor } from "@madie/madie-editor";

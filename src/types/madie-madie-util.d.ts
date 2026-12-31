@@ -33,6 +33,7 @@ declare module "@madie/madie-util" {
     ManifestExpansion,
     Organization,
     DraftValueSetOverride,
+    ModelCapabilityStatement,
   } from "@madie/madie-models";
   import { AxiosResponse } from "axios";
   import { Bundle, ValueSet as FhirValueSet } from "fhir/r4";
@@ -56,22 +57,6 @@ declare module "@madie/madie-util" {
     MeasureReviewStatus?: boolean;
     MeasureChangeVersion?: boolean;
     Commenting?: boolean;
-  }
-
-  export interface ModelCapabilityStatement {
-    model: string;
-    modelShortName: string;
-    family: string;
-    version: string;
-    baseFhirVersion?: string;
-    primaryPatientProfile?: string;
-    profileDocumentationBaseUrl?: string;
-    supportsBuilder: boolean;
-    supportsDraftCreation: boolean;
-    validationMode: string;
-    npmPackageId?: string;
-    modelInfoPackageId?: string;
-    active: boolean;
   }
 
   export interface UserRoles {
