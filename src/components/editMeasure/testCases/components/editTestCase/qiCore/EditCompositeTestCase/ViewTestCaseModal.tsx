@@ -15,6 +15,7 @@ interface ViewTestCaseModalProps {
   testCase: TestCase | null;
   isInsertEnabled: boolean;
   onInsert: (testCase: TestCase) => void;
+  isBuilderEnabled: boolean;
 }
 
 function standardizeJson(json: string | undefined | null): string {
@@ -48,8 +49,10 @@ export default function ViewTestCaseModal({
   testCase,
   isInsertEnabled,
   onInsert,
+  isBuilderEnabled,
 }: ViewTestCaseModalProps) {
-  const [activeTab, setActiveTab] = useState<"added" | "json">("added");
+  const [selectedTab, setActiveTab] = useState<"added" | "json">("added");
+  const activeTab = isBuilderEnabled ? selectedTab : "json";
   const [editorVal, setEditorVal] = useState<string>("");
   const [calculationDialogOpen, setCalculationDialogOpen] =
     useState<boolean>(false);
@@ -117,7 +120,7 @@ export default function ViewTestCaseModal({
                 setLeftPanelActiveTab={(value) =>
                   setActiveTab(value as "added" | "json")
                 }
-                isBuilderEnabled={true}
+                isBuilderEnabled={isBuilderEnabled}
                 dirty={false}
                 setCalculationDialogOpen={setCalculationDialogOpen}
                 canEdit={false}

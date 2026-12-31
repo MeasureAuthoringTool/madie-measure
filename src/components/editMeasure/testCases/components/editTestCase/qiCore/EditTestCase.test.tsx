@@ -88,6 +88,13 @@ jest.mock("@madie/madie-editor", () => {
 
 const mockMeasureServiceApi: MeasureServiceApi = {
   updateMeasureTestCaseConfiguration: jest.fn(),
+  fetchModelCapabilityStatement: jest.fn((model) =>
+    Promise.resolve({
+      model,
+      supportsBuilder:
+        model === Model.QICORE_6_0_0 || model === Model.US_QUALITY_0_5_0,
+    })
+  ),
 } as unknown as MeasureServiceApi;
 
 //value needs to come from Util(feature flag)
@@ -518,6 +525,62 @@ describe("EditTestCase component", () => {
       await waitFor(() => expect(callstackRequests()).toHaveLength(1));
     });
 
+    describe("capability-driven Builder", () => {
+      const renderForModel = (model) =>
+        renderWithRouter(
+          ["/measures/m1234/edit/test-cases"],
+          "/measures/:measureId/edit/test-cases",
+          { ...defaultMeasure, model } as unknown as Measure
+        );
+
+      it("shows Builder and JSON when supportsBuilder is true", async () => {
+        renderForModel(Model.QICORE_6_0_0);
+        expect(await screen.findByTestId("json-tab")).toBeInTheDocument();
+        expect(screen.getByTestId("elements-content")).toBeInTheDocument();
+      });
+
+      it("shows JSON only when supportsBuilder is false", async () => {
+        (
+          mockMeasureServiceApi.fetchModelCapabilityStatement as jest.Mock
+        ).mockResolvedValueOnce({ model: "x", supportsBuilder: false });
+        renderForModel(Model.QICORE_6_0_0);
+        expect(
+          await screen.findByTestId("test-case-json-editor")
+        ).toBeInTheDocument();
+        await waitFor(() =>
+          expect(
+            mockMeasureServiceApi.fetchModelCapabilityStatement
+          ).toHaveBeenCalled()
+        );
+        expect(screen.queryByTestId("json-tab")).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId("elements-content")
+        ).not.toBeInTheDocument();
+      });
+
+      it("shows JSON only when no capability statement exists", async () => {
+        (
+          mockMeasureServiceApi.fetchModelCapabilityStatement as jest.Mock
+        ).mockResolvedValueOnce(null);
+        renderForModel(Model.QICORE_6_0_0);
+        expect(
+          await screen.findByTestId("test-case-json-editor")
+        ).toBeInTheDocument();
+        expect(screen.queryByTestId("json-tab")).not.toBeInTheDocument();
+      });
+
+      it("shows JSON only when the capability fetch fails", async () => {
+        (
+          mockMeasureServiceApi.fetchModelCapabilityStatement as jest.Mock
+        ).mockRejectedValueOnce(new Error("boom"));
+        renderForModel(Model.QICORE_6_0_0);
+        expect(
+          await screen.findByTestId("test-case-json-editor")
+        ).toBeInTheDocument();
+        expect(screen.queryByTestId("json-tab")).not.toBeInTheDocument();
+      });
+    });
+
     it("Navigating between elements tab and json tab", async () => {
       const measure = {
         ...defaultMeasure,
@@ -529,7 +592,7 @@ describe("EditTestCase component", () => {
         measure
       );
 
-      expect(screen.getByTestId("elements-content")).toBeInTheDocument();
+      expect(await screen.findByTestId("elements-content")).toBeInTheDocument();
       expect(
         await screen.findByText("QICore AdverseEvent")
       ).toBeInTheDocument();
@@ -561,7 +624,7 @@ describe("EditTestCase component", () => {
         measure
       );
 
-      expect(screen.getByTestId("elements-content")).toBeInTheDocument();
+      expect(await screen.findByTestId("elements-content")).toBeInTheDocument();
       // only relevant elements should be displayed
       expect(
         await screen.findByText("QICore AdverseEvent")
@@ -589,7 +652,7 @@ describe("EditTestCase component", () => {
         measure
       );
 
-      expect(screen.getByTestId("elements-content")).toBeInTheDocument();
+      expect(await screen.findByTestId("elements-content")).toBeInTheDocument();
       expect(await screen.findByText("No profiles found")).toBeInTheDocument();
       userEvent.click(screen.getByTestId("json-tab"));
       expect(screen.getByTestId("test-case-json-editor")).toBeInTheDocument();

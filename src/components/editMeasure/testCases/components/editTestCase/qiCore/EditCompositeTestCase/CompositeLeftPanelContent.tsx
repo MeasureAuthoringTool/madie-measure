@@ -29,6 +29,7 @@ const CompositeLeftPanelContent = ({
   testCase,
   setValidationSchema,
   setInitialFormikValuesStu6,
+  isBuilderEnabled,
 }) => {
   const testCaseService = useRef(useTestCaseServiceApi());
   const [selectedMeasure, setSelectedMeasure] = useState<Measure | null>(null);
@@ -193,6 +194,7 @@ const CompositeLeftPanelContent = ({
           setLeftPanelActiveTab={setLeftPanelActiveTab}
           testCaseCanEdit={testCaseCanEdit}
           addedCount={getAddedCount(editorVal)}
+          isBuilderEnabled={isBuilderEnabled}
         />
       </div>
       {/* should only display when available and json is valid */}
@@ -327,6 +329,7 @@ const CompositeLeftPanelContent = ({
         open={viewTestCaseModalOpen}
         onClose={() => setViewTestCaseModalOpen(false)}
         testCase={selectedTestCase}
+        isBuilderEnabled={isBuilderEnabled}
         isInsertEnabled={Boolean(
           selectedTestCase && validTestCaseIds.has(selectedTestCase.id)
         )}

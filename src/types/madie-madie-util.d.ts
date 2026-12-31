@@ -33,6 +33,7 @@ declare module "@madie/madie-util" {
     ManifestExpansion,
     Organization,
     DraftValueSetOverride,
+    ModelCapabilityStatement,
   } from "@madie/madie-models";
   import { AxiosResponse } from "axios";
   import { Bundle, ValueSet as FhirValueSet } from "fhir/r4";
@@ -287,6 +288,9 @@ declare module "@madie/madie-util" {
 
   export class MeasureServiceApi {
     constructor(baseUrl: string, getAccessToken: () => string);
+    fetchModelCapabilityStatement(
+      model: string
+    ): Promise<ModelCapabilityStatement>;
     fetchMeasure(id: string): Promise<Measure>;
     getDraftValueSetOverrides(
       measureId: string

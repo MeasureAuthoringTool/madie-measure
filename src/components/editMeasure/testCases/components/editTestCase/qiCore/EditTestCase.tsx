@@ -26,6 +26,7 @@ import {
   Model,
   ValidationStatus,
   Measure,
+  ModelCapabilityStatement,
 } from "@madie/madie-models";
 import useTestCaseServiceApi from "../../../api/useTestCaseServiceApi";
 import useFhirDefinitionsServiceApi from "../../../api/useFhirDefinitionsService";
@@ -55,6 +56,7 @@ import {
   useDocumentTitle,
   checkUserCanEdit,
   MadieAlert,
+  useMeasureServiceApi,
 } from "@madie/madie-util";
 import useExecutionContext from "../../routes/qiCore/useExecutionContext";
 import { MadieCqlEditor } from "@madie/madie-editor";
@@ -450,6 +452,12 @@ const EditTestCase = (props: EditTestCaseProps) => {
     useState<ObservationResources[]>();
   const [callstackMap, setCallstackMap] = useState<CqlDefinitionCallstack>();
   const fhirDefinitionServiceApi = useRef(useFhirDefinitionsServiceApi());
+  const measureServiceApi = useRef(useMeasureServiceApi()).current;
+  // undefined while loading; null when missing or the fetch failed
+  const [modelCapabilityStatement, setModelCapabilityStatement] =
+    useState<ModelCapabilityStatement>(undefined);
+  const isCapabilityLoaded = modelCapabilityStatement !== undefined;
+  const isBuilderEnabled = modelCapabilityStatement?.supportsBuilder === true;
 
   const {
     measureState,
@@ -761,18 +769,40 @@ const EditTestCase = (props: EditTestCaseProps) => {
     canEdit && testCaseLockedBy ? true : false
   );
 
-  // Set initial tab based on edit permissions
+  useEffect(() => {
+    let active = true;
+    setModelCapabilityStatement(undefined);
+    if (!measure?.model) {
+      return;
+    }
+    measureServiceApi
+      .fetchModelCapabilityStatement(measure.model)
+      .then((statement) => {
+        if (active) setModelCapabilityStatement(statement ?? null);
+      })
+      .catch(() => {
+        if (active) setModelCapabilityStatement(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [measure?.model, measureServiceApi]);
+
+  // Set initial tab once permissions and builder capability are known
   const initialTabSet = useRef(false);
   useEffect(() => {
     if (
       !initialTabSet.current &&
       (testCase !== null || !id) &&
-      testCaseCanEdit !== undefined
+      testCaseCanEdit !== undefined &&
+      isCapabilityLoaded
     ) {
-      setLeftPanelActiveTab(testCaseCanEdit ? "available" : "added");
+      setLeftPanelActiveTab(
+        isBuilderEnabled ? (testCaseCanEdit ? "available" : "added") : "json"
+      );
       initialTabSet.current = true;
     }
-  }, [id, testCase, testCaseCanEdit]);
+  }, [id, testCase, testCaseCanEdit, isCapabilityLoaded, isBuilderEnabled]);
 
   // Update right panel tab when measure type changes
   useEffect(() => {
@@ -1219,9 +1249,6 @@ const EditTestCase = (props: EditTestCaseProps) => {
   }
 
   const isQICore6 = measure?.model === Model.QICORE_6_0_0;
-  const isBuilderEnabled =
-    measure?.model === Model.QICORE_6_0_0 ||
-    measure?.model === Model.US_QUALITY_0_5_0;
 
   const severityOfValidationErrors = (validationErrors) => {
     const errorsWithNoSeverity = validationErrors?.filter(
@@ -1283,6 +1310,7 @@ const EditTestCase = (props: EditTestCaseProps) => {
             <QiCoreResourceProvider>
               <EditCompositeTestCase
                 measure={measure}
+                isBuilderEnabled={isBuilderEnabled}
                 setDiscardDialogOpen={setDiscardDialogOpen}
                 isModified={isModified}
                 seriesState={seriesState}

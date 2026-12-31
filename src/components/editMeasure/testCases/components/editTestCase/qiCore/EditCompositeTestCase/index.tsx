@@ -36,6 +36,7 @@ const EditCompositeTestCase = ({
   validationErrors,
   calculateCompositeTestCase,
   compositeCalculationOutput,
+  isBuilderEnabled,
 }) => {
   const measureServiceApi = useRef(useMeasureServiceApi()).current;
   const [alert, setAlert] = useState<AlertProps>(null);
@@ -98,8 +99,11 @@ const EditCompositeTestCase = ({
         <Allotment.Pane>
           <div className="nav-panel">
             <CompositeLeftPanelContent
-              leftPanelActiveTab={leftPanelActiveTab}
+              leftPanelActiveTab={
+                isBuilderEnabled ? leftPanelActiveTab : "json"
+              }
               setLeftPanelActiveTab={setLeftPanelActiveTab}
+              isBuilderEnabled={isBuilderEnabled}
               editorVal={editorVal}
               setEditorVal={setEditorVal}
               compositeMeasures={components}
